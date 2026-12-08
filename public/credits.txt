@@ -1,0 +1,14 @@
+FIVEFOLD — CREDITS
+
+Application code: MIT License.
+Answer dataset: CC BY-SA 4.0, adapted from SCOWL 2020.12.07 and FrequencyWords / OpenSubtitles 2018.
+Accepted guesses: SCOWL 2020.12.07 and the public-domain ENABLE list (Mendel Cooper, Alan Beale, and contributors).
+Fonts: DM Sans Variable and Newsreader Variable, SIL Open Font License 1.1.
+Icons: original Fivefold mark; Lucide interface icons (ISC).
+
+SCOWL: https://github.com/deepin-community/scowl
+ENABLE: https://github.com/dolph/dictionary
+FrequencyWords: https://github.com/hermitdave/FrequencyWords
+CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+
+Full notices are included with the source in THIRD_PARTY_NOTICES.md and licenses/.

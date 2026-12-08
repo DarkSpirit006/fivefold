@@ -1,0 +1,13 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+coverage/
+.cache/
+.npm/
+*.tsbuildinfo
+.DS_Store
+fivefold-source.zip
+final-*.png
+audit-*.png
+screenshot-*.png

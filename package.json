@@ -1,0 +1,45 @@
+{
+  "name": "fivefold",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A local-first five-letter word game with daily puzzles, practice, and seeded challenges.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --pretty false",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:a11y": "playwright test tests/a11y.spec.ts",
+    "vocab:build": "tsx scripts/build-words.ts",
+    "vocab:verify": "tsx scripts/build-words.ts --verify",
+    "schedule:build": "tsx scripts/build-schedule.ts",
+    "schedule:verify": "tsx scripts/build-schedule.ts --verify",
+    "icons:build": "python3 scripts/build-icons.py",
+    "zip": "python3 scripts/package.py"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "^1.65.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.4",
+    "jsdom": "^26.1.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.7",
+    "vitest": "^4.1.12"
+  }
+}

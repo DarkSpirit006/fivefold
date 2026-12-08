@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "answerCount": 1581,
+  "acceptedCount": 8648,
+  "answerPoolSize": 2866,
+  "editorialExclusionCount": 556,
+  "answersSha256": "25225eeb74827d169ea5130969a36d9b008af6782af0b82e11380baa9d881f37",
+  "acceptedSha256": "d35db7c8e9962df6daa1e7820a7bb63def969bf3216151ddb07da27d772eff53",
+  "sources": {
+    "scowl": {
+      "version": "2020.12.07",
+      "repository": "https://github.com/deepin-community/scowl",
+      "commit": "3eaac49325afdd27b7092c8700708ad47a275218",
+      "files": [
+        "english-words.10.txt",
+        "english-words.20.txt",
+        "english-words.35.txt",
+        "american-words.10.txt",
+        "american-words.20.txt",
+        "american-words.35.txt"
+      ],
+      "license": "SCOWL permissive notice; see THIRD_PARTY_NOTICES.md"
+    },
+    "enable": {
+      "repository": "https://github.com/dolph/dictionary",
+      "commit": "233d25a56b9ac8bef906916ccf091a976995cce0",
+      "file": "enable1.txt",
+      "license": "Public domain; compiled by Mendel Cooper and Alan Beale"
+    },
+    "frequency": {
+      "repository": "https://github.com/hermitdave/FrequencyWords",
+      "commit": "525f9b560de45753a5ea01069454e72e9aa541c6",
+      "file": "content/2018/en/en_50k.txt",
+      "corpus": "OpenSubtitles 2018",
+      "license": "CC BY-SA 4.0 for content; MIT for generator code"
+    }
+  },
+  "answerDataLicense": "CC BY-SA 4.0 (adapted from SCOWL and FrequencyWords)"
+}
