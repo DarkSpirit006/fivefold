@@ -83,4 +83,15 @@ was performed in this workspace.
 - `.nojekyll` is emitted into `dist/`; relative builds support GitHub Pages and
   ordinary static subdirectories.
 
+## Deployment diagnosis
+
+The linked run `47994407380` failed only in `actions/deploy-pages@v4` after a
+successful upload. The run's artifact list already contained `github-pages`
+(ID `16137593580`), so the error
+`No artifacts named "github-pages" were found` was inconsistent with the
+persisted artifact metadata. The workflow now mitigates this artifact-listing
+race with separate build/deploy jobs, attempt-specific artifact names, current
+Pages action versions, and bounded deployment retries. The live Pages site
+still requires a new successful run of the updated workflow.
+
 No repository was committed, pushed, or published as part of this delivery.

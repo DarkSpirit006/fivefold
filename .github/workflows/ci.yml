@@ -31,17 +31,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
-  deploy:
+  build-pages:
     if: github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     permissions:
       contents: read
-      pages: write
-      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,8 +48,58 @@ jobs:
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
+        id: upload
         with:
           path: dist
-      - uses: actions/deploy-pages@v4
+          name: github-pages-${{ github.run_attempt }}
+          include-hidden-files: true
+
+  deploy:
+    needs: build-pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      # GitHub can briefly return an empty artifact list immediately after upload.
+      # Keep the deployment in a separate job and retry only deployment so that
+      # reruns never create duplicate artifact names in the same workflow run.
+      - name: Deploy to GitHub Pages
         id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Retry deployment after a short delay
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+
+      - name: Retry deployment
+        id: deployment_retry_1
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Retry deployment after a longer delay
+        if: steps.deployment_retry_1.outcome == 'failure'
+        run: sleep 45
+
+      - name: Retry deployment again
+        id: deployment_retry_2
+        if: steps.deployment_retry_1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Fail if all deployment attempts failed
+        if: steps.deployment_retry_2.outcome == 'failure'
+        run: exit 1

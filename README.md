@@ -145,11 +145,19 @@ uses query parameters, not history paths.
 3. The workflow derives the base path automatically from the repository name;
    for a user/organization Pages site rather than a project site, change
    `VITE_BASE_PATH` in `.github/workflows/ci.yml` to `/`.
-4. Push to `main`. The workflow tests, builds with that base, and deploys
-   `dist/` through Pages. No repository write access is needed for normal local
-   development.
+4. Push to `main` (or run **CI** manually). The workflow tests, builds with
+   that base, and deploys `dist/` through Pages. No repository write access is
+   needed for normal local development.
 
-A `.nojekyll` file is emitted in `dist/` so Pages serves the assets normally.
+A `.nojekyll` file is emitted in `dist/` so Pages serves the assets normally;
+the Pages upload explicitly includes hidden files so this marker is retained.
+
+Artifact upload and deployment run in separate jobs, use the current Pages
+action versions, and name the artifact per workflow-run attempt. Deployment
+has bounded retries with delays because GitHub can briefly report an empty
+artifact list immediately after upload. Rerunning the failed **deploy** job is
+safe and reuses the existing artifact instead of uploading a duplicate. If all
+attempts fail, check GitHub Status before starting a fresh workflow run.
 
 ### Offline behaviour and updates
 
