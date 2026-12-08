@@ -26,7 +26,7 @@ const achievementIcons: Record<AchievementId, typeof Trophy> = {
 export function StatsContent({ stats, achievements, history, dailyGames, onReviewDaily }: StatsContentProps) {
   const maxDistribution = Math.max(1, ...stats.daily.distribution.slice(1));
   const unfinished = Object.values(dailyGames)
-    .filter((game) => game.status === 'playing' && game.guesses.length > 0)
+    .filter((game) => game.mode === 'daily' && game.status === 'playing' && game.guesses.length > 0)
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 
   return (
@@ -35,7 +35,7 @@ export function StatsContent({ stats, achievements, history, dailyGames, onRevie
         <div className="stat-cell"><strong className="stat-value">{stats.daily.played}</strong><span className="stat-label">Played</span></div>
         <div className="stat-cell"><strong className="stat-value">{getWinPercentage(stats.daily.wins, stats.daily.played)}%</strong><span className="stat-label">Win rate</span></div>
         <div className="stat-cell"><strong className="stat-value">{stats.daily.currentStreak}</strong><span className="stat-label">Current streak</span></div>
-        <div className="stat-cell"><strong className="stat-value">{stats.daily.maxStreak}</strong><span className="stat-label">Best streak</span></div>
+        <div className="stat-cell"><strong className="stat-value">{stats.daily.maxStreak}</strong><span className="stat-label">Best</span></div>
       </div>
 
       <h3 className="section-heading">Guess distribution</h3>
@@ -99,7 +99,8 @@ export function StatsContent({ stats, achievements, history, dailyGames, onRevie
       ) : (
         <div className="history-list">
           {history.slice(0, 10).map((entry) => {
-            const reviewable = entry.mode === 'daily' && Boolean(dailyGames[entry.date]);
+            const reviewGame = entry.mode === 'daily' ? dailyGames[entry.date] : undefined;
+            const reviewable = entry.mode === 'daily' && reviewGame?.mode === 'daily';
             return (
               <div className="history-row" key={entry.id}>
                 <div className="history-main">

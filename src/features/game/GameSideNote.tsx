@@ -8,12 +8,13 @@ interface GameSideNoteProps {
   stats: PlayerStats;
   countdown: string;
   offlineReady: boolean;
+  onStartPractice: () => void;
   onNewPractice: () => void;
   onCreateChallenge: () => void;
   onCopyChallengeLink: () => void;
 }
 
-export function GameSideNote({ mode, game, stats, countdown, offlineReady, onNewPractice, onCreateChallenge, onCopyChallengeLink }: GameSideNoteProps) {
+export function GameSideNote({ mode, game, stats, countdown, offlineReady, onStartPractice, onNewPractice, onCreateChallenge, onCopyChallengeLink }: GameSideNoteProps) {
   if (mode === 'daily') {
     return (
       <aside className="side-note" aria-label="Daily challenge details">
@@ -27,7 +28,7 @@ export function GameSideNote({ mode, game, stats, countdown, offlineReady, onNew
         <div className="side-stat"><span>Best streak</span><strong>{stats.daily.maxStreak}</strong></div>
         <div className="side-stat"><span>Win rate</span><strong>{stats.daily.played ? Math.round((stats.daily.wins / stats.daily.played) * 100) : 0}%</strong></div>
         <div className="side-actions">
-          <button className="button button-full" type="button" onClick={onNewPractice}><InfinityIcon aria-hidden="true" />Practice instead</button>
+          <button className="button button-full" type="button" onClick={onStartPractice}><InfinityIcon aria-hidden="true" />Practice instead</button>
         </div>
         <p className="help-note"><LockKeyhole className="help-note-icon" aria-hidden="true" />{offlineReady ? 'Saved on this device and ready offline.' : 'Progress stays in this browser.'}</p>
       </aside>
@@ -58,6 +59,7 @@ export function GameSideNote({ mode, game, stats, countdown, offlineReady, onNew
       <p className="eyebrow">Seeded challenge</p>
       <h2 className="side-title">Challenge details</h2>
       <p className="side-copy">Anyone with this link gets the same answer and rules.</p>
+      <p className="side-copy">Create another opens a fresh seed draft. Surprise me generates a new seed, and starting the same seed again begins a clean board.</p>
       <div className="side-divider" />
       <div className="side-stat"><span>Seed</span><strong className="side-seed" title={game.seed}>{game.seed}</strong></div>
       <div className="side-stat"><span>Rules</span><strong>{game.hardMode ? 'Hard Mode' : 'Classic'}</strong></div>

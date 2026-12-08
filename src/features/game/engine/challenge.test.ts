@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { decodeChallenge, encodeChallenge, normalizeSeed, resolveChallenge } from './challenge';
+import { createRandomSeed } from './random';
 
 describe('seeded challenges', () => {
   it('round-trips settings without browser base64 helpers', () => {
     const settings = { version: 1 as const, seed: 'maple-sun-42', hardMode: true };
     expect(decodeChallenge(encodeChallenge(settings))).toEqual(settings);
+  });
+
+  it('creates valid, distinct random seeds without changing an existing seed', () => {
+    const seeds = new Set(Array.from({ length: 100 }, () => createRandomSeed()));
+    expect(seeds.size).toBe(100);
+    for (const seed of seeds) expect(normalizeSeed(seed)).toBe(seed);
   });
 
   it('reproduces the same answer for the same seed', () => {

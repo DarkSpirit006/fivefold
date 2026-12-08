@@ -9,7 +9,7 @@ versions recorded in `package-lock.json`.
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` | Passed |
-| `npm test` | **77 passed**, 14 test files |
+| `npm test` | **80 passed**, 14 test files |
 | `npm run vocab:verify` | Passed: 1,581 answers / 8,648 accepted guesses |
 | `npm run schedule:verify` | Passed: v1, 5,844 puzzles, SHA-256 prefix `e6092c30cdee` |
 | `npm run build` | Passed; Vite transformed 2,262 modules |
@@ -66,7 +66,10 @@ errors or uncaught page errors were observed.
 - The workflow can also be started manually from the Actions tab.
 - Deployment concurrency prevents older Pages deployments from overwriting
   newer ones.
-- `.nojekyll` is emitted into the production build.
+- Upload and deployment use separate jobs, current Pages actions,
+  attempt-specific artifact names, and bounded deployment retries.
+- `.nojekyll` is emitted into the production build and included explicitly in
+  the Pages artifact with `include-hidden-files: true`.
 
 To enable deployment, create a GitHub repository, push the project, select
 **GitHub Actions** under Settings → Pages, and push to `main`. No commit or push
@@ -82,6 +85,42 @@ was performed in this workspace.
   runtime requests.
 - `.nojekyll` is emitted into `dist/`; relative builds support GitHub Pages and
   ordinary static subdirectories.
+
+## Codefactor review
+
+The five issues reported for the linked commit were reviewed:
+
+- **Duplicate `button` selector** — consolidated into the existing shared
+  `button, input, select, textarea` font/colour rule.
+- **Complex `App`** — orchestration retained, but repeated reveal/draft cleanup
+  is centralized in `resetBoardState`.
+- **Complex `sanitizeGame`** — intentionally defensive persistence validation;
+  its recomputation of clues protects saved games from corrupted colours.
+- **Complex `appReducer`** — the reducer remains the single state-transition
+  boundary; added a chronological guard for archived Daily results.
+- **Complex `decodeChallenge`** — the strict decoder validates untrusted shared
+  links and remains bounded to 160 characters.
+
+These are maintainability warnings rather than observed runtime failures. No
+blanket refactor was mixed into the bug-fix release.
+
+## Small-bug fixes
+
+- Challenge drafts now remount for each **Create another** action instead of
+  preserving the previous seed and validation state.
+- Starting a challenge always creates a clean board, including when the seed
+  was previously played. Opening an existing challenge URL still restores it.
+- Added a mode-bar **Create another challenge** action for mobile, where the
+  desktop side panel is hidden.
+- Daily statistics ignore older or duplicate completions, so archived boards
+  cannot inflate streaks or move `lastDailyDate` backwards.
+- Statistics only offer review/resume for valid Daily games.
+- **Practice instead** resumes an existing Practice game; the **New word**
+  action still explicitly replaces it.
+- Import and reset clear any unsubmitted draft from the previous game.
+- Challenge validation errors have stable IDs and are included in the seed
+  field's accessible description.
+- Replaced dialog contents receive explicit initial focus.
 
 ## Deployment diagnosis
 

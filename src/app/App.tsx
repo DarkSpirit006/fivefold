@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PropsWithChildren } from 'react';
 import { Brain, CalendarDays, CircleAlert, Infinity as InfinityIcon, Link2, RefreshCw, WifiOff } from 'lucide-react';
 import { Header } from '../components/Header';
 import { Modal } from '../components/Modal';
@@ -42,6 +43,13 @@ interface InitialRoute {
   invalidChallenge: boolean;
 }
 
+/** Remount form state synchronously when a new challenge draft is requested. */
+function RemountOnChange({ resetKey, children }: PropsWithChildren<{ resetKey: string | number }>) {
+  const [renderedKey, setRenderedKey] = useState(resetKey);
+  if (renderedKey !== resetKey) setRenderedKey(resetKey);
+  return <div key={String(resetKey)} hidden={renderedKey !== resetKey}>{children}</div>;
+}
+
 function readInitialRoute(): InitialRoute {
   const params = new URLSearchParams(window.location.search);
   const challengeValue = params.get(CHALLENGE_PARAM);
@@ -73,6 +81,7 @@ export default function App() {
   const [dictionaryError, setDictionaryError] = useState(false);
   const [liveMessage, setLiveMessage] = useState('');
   const [challengeSeed, setChallengeSeed] = useState('');
+  const [challengeDraftKey, setChallengeDraftKey] = useState(0);
   const [pendingImport, setPendingImport] = useState<PersistedData | null>(null);
   const closeTimer = useRef<number | null>(null);
   const revealTimers = useRef<number[]>([]);
@@ -85,6 +94,16 @@ export default function App() {
     revealTimers.current.forEach((timer) => window.clearTimeout(timer));
     revealTimers.current = [];
   }, []);
+
+  const resetBoardState = useCallback((allowCompletedResult = true) => {
+    clearRevealTimers();
+    setDraft('');
+    setRevealingRow(null);
+    setRevealedThrough(-1);
+    setInvalidNonce(0);
+    setAllowResult(allowCompletedResult);
+    setLiveMessage('');
+  }, [clearRevealTimers]);
 
   const clock = useUtcClock();
   const serviceWorker = useServiceWorker();
@@ -206,6 +225,7 @@ export default function App() {
   const changeMode = useCallback((nextMode: GameMode) => {
     if (nextMode === 'challenge') {
       setChallengeSeed('');
+      setChallengeDraftKey((value) => value + 1);
       openModal('challenge');
       return;
     }
@@ -303,7 +323,7 @@ export default function App() {
   usePhysicalKeyboard({ enabled: modal === null, onLetter: handleLetter, onBackspace: handleBackspace, onSubmit: handleSubmit });
 
   const doNewPractice = useCallback(() => {
-    clearRevealTimers();
+    resetBoardState();
     const created = createPracticeGame(state.recentWords, state.settings.hardMode);
     dispatch({ type: 'NEW_PRACTICE', ...created });
     setMode('practice');
@@ -312,7 +332,13 @@ export default function App() {
     closeModal();
     showToast('A fresh practice word is ready.');
     focusGame();
-  }, [clearRevealTimers, closeModal, dispatch, focusGame, showToast, state.recentWords, state.settings.hardMode, updateUrl]);
+  }, [closeModal, dispatch, focusGame, resetBoardState, showToast, state.recentWords, state.settings.hardMode, updateUrl]);
+
+  const startPractice = useCallback(() => {
+    setMode('practice');
+    updateUrl('practice');
+    focusGame();
+  }, [focusGame, updateUrl]);
 
   const requestNewPractice = useCallback(() => {
     if (mode === 'practice' && currentGame.status === 'playing' && currentGame.guesses.length > 0) openModal('confirm-practice');
@@ -320,9 +346,11 @@ export default function App() {
   }, [currentGame.guesses.length, currentGame.status, doNewPractice, mode, openModal]);
 
   const startChallenge = useCallback((seed: string, hardMode: boolean) => {
-    clearRevealTimers();
+    resetBoardState(false);
     const settings: ChallengeSettings = { version: 1, seed, hardMode };
-    const existing = state.challengeGame?.seed === seed && state.challengeGame.hardMode === hardMode ? state.challengeGame : null;
+    // A new challenge must always start clean, even for a previously played
+    // seed. Opening a saved link still restores that link's existing progress.
+    const existing = state.challengeGame?.seed === seed && state.challengeGame.hardMode === hardMode && state.challengeGame.guesses.length === 0 ? state.challengeGame : null;
     const game = existing ?? createChallengeGame(settings);
     dispatch({ type: 'ENSURE_CHALLENGE', game });
     setMode('challenge');
@@ -331,16 +359,16 @@ export default function App() {
     closeModal();
     showToast(existing ? 'Your saved challenge has been restored.' : 'Challenge ready. The link never contains the answer.');
     focusGame();
-  }, [clearRevealTimers, closeModal, dispatch, focusGame, showToast, state.challengeGame, updateUrl]);
+  }, [closeModal, dispatch, focusGame, resetBoardState, showToast, state.challengeGame, updateUrl]);
 
   const reviewDaily = useCallback((date: string) => {
     clearRevealTimers();
     setMode('daily');
-    setDailyDate(date);
+    setDailyDate(state.dailyGames[date]?.date ?? date);
     updateUrl('daily');
     resultShownFor.current = '';
     closeModal();
-  }, [clearRevealTimers, closeModal, updateUrl]);
+  }, [clearRevealTimers, closeModal, state.dailyGames, updateUrl]);
 
   const shareResult = useCallback(async () => {
     const content = buildShareContent(currentGame, currentGame.mode === 'challenge' ? window.location.href : undefined);
@@ -373,7 +401,7 @@ export default function App() {
 
   const confirmImport = useCallback(() => {
     if (!pendingImport) return;
-    clearRevealTimers();
+    resetBoardState(false);
     dispatch({ type: 'IMPORT_DATA', data: pendingImport });
     setPendingImport(null);
     setMode('daily');
@@ -382,10 +410,10 @@ export default function App() {
     resultShownFor.current = '';
     closeModal();
     showToast('Save imported successfully.', 'success');
-  }, [clearRevealTimers, closeModal, clock.dateKey, dispatch, pendingImport, showToast, updateUrl]);
+  }, [closeModal, clock.dateKey, dispatch, pendingImport, resetBoardState, showToast, updateUrl]);
 
   const resetAll = useCallback(() => {
-    clearRevealTimers();
+    resetBoardState(false);
     dispatch({ type: 'RESET', data: freshAppData() });
     setMode('daily');
     setDailyDate(clock.dateKey);
@@ -394,7 +422,7 @@ export default function App() {
     setPendingImport(null);
     closeModal();
     showToast('All local Fivefold data has been reset.');
-  }, [clearRevealTimers, closeModal, clock.dateKey, dispatch, showToast, updateUrl]);
+  }, [closeModal, clock.dateKey, dispatch, resetBoardState, showToast, updateUrl]);
 
   const handleSettings = useCallback((settings: Partial<Settings>) => dispatch({ type: 'SET_SETTINGS', settings }), [dispatch]);
   const keyboard = useMemo(() => getKeyboardUpdates(revealingRow !== null ? currentGame.guesses.slice(0, -1) : currentGame.guesses), [currentGame.guesses, revealingRow]);
@@ -435,7 +463,10 @@ export default function App() {
             <div className="mode-actions">
               <span className={`hard-badge${currentGame.hardMode ? ' is-active' : ''}`}><Brain aria-hidden="true" />{currentGame.hardMode ? 'Hard Mode' : 'Classic'}</span>
               {mode === 'practice' && <button className="icon-button mode-action" type="button" onClick={requestNewPractice} aria-label="New practice word" title="New practice word"><RefreshCw aria-hidden="true" /></button>}
-              {mode === 'challenge' && <button className="icon-button mode-action" type="button" onClick={() => void copyChallengeLink()} aria-label="Copy challenge link" title="Copy challenge link"><Link2 aria-hidden="true" /></button>}
+              {mode === 'challenge' && <>
+                <button className="icon-button mode-action" type="button" onClick={() => void copyChallengeLink()} aria-label="Copy challenge link" title="Copy challenge link"><Link2 aria-hidden="true" /></button>
+                <button className="icon-button mode-action" type="button" onClick={() => changeMode('challenge')} aria-label="Create another challenge" title="Create another challenge"><RefreshCw aria-hidden="true" /></button>
+              </>}
             </div>
           </div>
 
@@ -466,6 +497,7 @@ export default function App() {
           stats={state.stats}
           countdown={clock.countdown}
           offlineReady={serviceWorker.offlineReady}
+          onStartPractice={startPractice}
           onNewPractice={requestNewPractice}
           onCreateChallenge={() => changeMode('challenge')}
           onCopyChallengeLink={() => void copyChallengeLink()}
@@ -492,7 +524,11 @@ export default function App() {
         {modal === 'settings' && <SettingsContent settings={state.settings} onChange={handleSettings} onExport={handleExport} onImport={(file) => { void handleImport(file); }} onReset={() => openModal('confirm-reset')} storageWarning={storageWarning} />}
         {modal === 'stats' && <StatsContent stats={state.stats} achievements={state.achievements} history={state.history} dailyGames={state.dailyGames} onReviewDaily={reviewDaily} />}
         {modal === 'result' && <ResultContent game={currentGame} stats={state.stats} countdown={clock.countdown} onShare={() => void shareResult()} onNewPractice={doNewPractice} onNewChallenge={() => changeMode('challenge')} />}
-        {modal === 'challenge' && <ChallengeContent initialSeed={challengeSeed} hardMode={state.settings.hardMode} onCreate={startChallenge} onRandom={() => createRandomSeed()} />}
+        {modal === 'challenge' && (
+          <RemountOnChange resetKey={challengeDraftKey}>
+            <ChallengeContent initialSeed={challengeSeed} hardMode={state.settings.hardMode} onCreate={startChallenge} onRandom={() => createRandomSeed()} />
+          </RemountOnChange>
+        )}
         {modal === 'confirm-practice' && <><p className="confirm-copy">Your current practice board has {currentGame.guesses.length} {currentGame.guesses.length === 1 ? 'guess' : 'guesses'}. Starting a new word replaces it. Your completed practice statistics are kept.</p><div className="dialog-footer confirm-actions"><button className="button" type="button" onClick={closeModal}>Keep playing</button><button className="button button-primary" type="button" onClick={doNewPractice}>New word</button></div></>}
         {modal === 'confirm-reset' && <><p className="confirm-copy">This removes all daily and practice progress, statistics, achievements, preferences, and saved games from this browser. Export a backup first if you may want them later.</p><div className="dialog-footer confirm-actions"><button className="button" type="button" onClick={closeModal}>Cancel</button><button className="button button-danger" type="button" onClick={resetAll}>Reset everything</button></div></>}
         {modal === 'confirm-import' && <><p className="confirm-copy">The selected backup will replace your current Fivefold data. This cannot be undone. Export your current data first if you want to keep it.</p><div className="dialog-footer confirm-actions"><button className="button" type="button" onClick={closeModal}>Cancel</button><button className="button button-primary" type="button" onClick={confirmImport}>Import backup</button></div></>}

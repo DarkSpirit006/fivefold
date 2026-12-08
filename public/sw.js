@@ -1,5 +1,5 @@
 /* Fivefold service worker. Bump CACHE_VERSION for shell/data updates. */
-const CACHE_VERSION = 'fivefold-v1.1.1';
+const CACHE_VERSION = 'fivefold-v1.1.2';
 const BASE = new URL('./', self.location.href);
 const BASE_PATH = BASE.pathname;
 const SHELL_URL = BASE.href;

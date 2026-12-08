@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { makeGuess } from '../src/features/game/engine/evaluate';
 import { validateHardMode } from '../src/features/game/engine/hardMode';
 import type { Game } from '../src/features/game/engine/types';
 
@@ -32,6 +33,18 @@ async function openGame(page: Page) {
 async function submitWord(page: Page, word: string) {
   await page.keyboard.type(word);
   await page.keyboard.press('Enter');
+}
+
+async function openChallenge(page: Page, seed: string) {
+  await page.getByRole('button', { name: 'Challenge', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByLabel('Challenge seed')).toHaveValue('');
+  await page.getByLabel('Challenge seed').fill(seed);
+  await page.getByRole('button', { name: 'Start challenge' }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page).toHaveURL(/challenge=/);
+  await expect(page.locator('.game-status').getByText('6 attempts remaining', { exact: true })).toBeVisible();
 }
 
 async function savedGame(page: Page, key: 'practiceGame' | 'challengeGame'): Promise<Game> {
@@ -136,12 +149,17 @@ test('practice Hard Mode rejects invalid clues and seeded challenges keep indepe
   await page.getByRole('button', { name: 'New practice word' }).click();
   await expect(page.locator('.hard-badge')).toContainText('Hard Mode');
 
-  await submitWord(page, 'CRANE');
-  await expect(page.locator('.game-status').getByText('5 attempts remaining', { exact: true })).toBeVisible();
   const practice = await savedGame(page, 'practiceGame');
-  const clues = practice.guesses[0]!.evaluation;
-  expect(clues.some((state) => state !== 'absent')).toBe(true);
-  const invalidHardWord = acceptedWords.find((word) => word !== 'CRANE' && validateHardMode(word, practice.guesses));
+  // Pick a first guess that reveals at least one reusable clue, then find a
+  // real dictionary word that violates it. This keeps the audit deterministic
+  // regardless of which Practice word was selected.
+  const firstGuess = acceptedWords.find((word) => word !== practice.answer
+    && makeGuess(practice.answer, word).evaluation.some((state) => state !== 'absent'))!;
+  await submitWord(page, firstGuess);
+  await expect(page.locator('.game-status').getByText('5 attempts remaining', { exact: true })).toBeVisible();
+  const withClues = await savedGame(page, 'practiceGame');
+  expect(withClues.guesses[0]!.evaluation.some((state) => state !== 'absent')).toBe(true);
+  const invalidHardWord = acceptedWords.find((word) => word !== practice.answer && validateHardMode(word, withClues.guesses));
   expect(invalidHardWord).toBeTruthy();
   await submitWord(page, invalidHardWord!);
   await expect(page.locator('.toast').getByText(/Hard Mode:/)).toBeVisible();
@@ -204,6 +222,115 @@ test('a practice loss reveals the answer and immediately starts a fresh word', a
   expect(freshPractice.guesses).toHaveLength(0);
   expect(freshPractice.id).not.toBe(practice.id);
   expect(freshPractice.answer).not.toBe(practice.answer);
+});
+
+test('create another opens a fresh seed draft and each new challenge starts clean', async ({ page }) => {
+  await openGame(page);
+  await openChallenge(page, 'maple-sun-42');
+  const original = await savedGame(page, 'challengeGame');
+  await submitWord(page, acceptedWords.find((word) => word !== original.answer)!);
+  await expect(page.locator('.game-status').getByText('5 attempts remaining', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Create another challenge' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Challenge a friend' })).toBeVisible();
+  await expect(page.getByLabel('Challenge seed')).toHaveValue('');
+  await page.getByRole('button', { name: 'Surprise me' }).click();
+  const surprise = await page.getByLabel('Challenge seed').inputValue();
+  expect(surprise).toMatch(/^[A-Za-z0-9_-]{4,64}$/);
+  expect(surprise).not.toBe('maple-sun-42');
+
+  await page.getByLabel('Challenge seed').fill(surprise);
+  await page.getByRole('button', { name: 'Start challenge' }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.subtitle')).toContainText(`Seed: ${surprise}`);
+  const fresh = await savedGame(page, 'challengeGame');
+  expect(fresh.seed).toBe(surprise);
+  expect(fresh.guesses).toHaveLength(0);
+  expect(fresh.id).not.toBe(original.id);
+
+  // Even when the current rules match, starting a previously played seed must
+  // not silently restore guesses that the player cannot see in the new draft.
+  await page.getByRole('button', { name: 'Create another challenge' }).click();
+  await page.getByLabel('Challenge seed').fill(original.seed!);
+  await page.getByRole('button', { name: 'Start challenge' }).click();
+  await expect(dialog).not.toBeVisible();
+  const restarted = await savedGame(page, 'challengeGame');
+  expect(restarted.seed).toBe(original.seed);
+  expect(restarted.guesses).toHaveLength(0);
+  await expect(page.getByTestId('tile-0-0')).not.toHaveAttribute('data-state');
+});
+
+test('starting the same challenge preserves progress only when explicitly restoring a saved link', async ({ page }) => {
+  await openGame(page);
+  await openChallenge(page, 'maple-sun-42');
+  const challenge = await savedGame(page, 'challengeGame');
+  await submitWord(page, acceptedWords.find((word) => word !== challenge.answer)!);
+  await expect(page.locator('.game-status').getByText('5 attempts remaining', { exact: true })).toBeVisible();
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('.game-status').getByText('5 attempts remaining', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('tile-0-4')).toHaveAttribute('data-state', /correct|present|absent/);
+});
+
+test('challenge validation announces its error and clearing a draft starts over', async ({ page }) => {
+  await openGame(page);
+  await page.getByRole('button', { name: 'Challenge', exact: true }).click();
+  const seed = page.getByLabel('Challenge seed');
+  await seed.fill('abc');
+  await page.getByRole('button', { name: 'Start challenge' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveText('Use 4–64 letters, numbers, hyphens, or underscores.');
+  await expect(seed).toHaveAttribute('aria-invalid', 'true');
+  await expect(seed).toHaveAttribute('aria-describedby', /fivefold-seed-help/);
+  await seed.fill('maple-sun-42');
+  await expect(alert).toHaveCount(0);
+  await expect(seed).toHaveAttribute('aria-invalid', 'false');
+  await page.getByRole('button', { name: 'Surprise me' }).click();
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await page.getByRole('button', { name: 'Challenge', exact: true }).click();
+  await expect(page.getByLabel('Challenge seed')).toHaveValue('');
+});
+
+test('new practice and result actions clear drafts instead of leaking input across games', async ({ page }) => {
+  await openGame(page);
+  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await expect(page.locator('.game-status').getByText('6 attempts remaining', { exact: true })).toBeVisible();
+  const first = await savedGame(page, 'practiceGame');
+  await page.keyboard.type('CR');
+  await page.getByRole('button', { name: 'New practice word' }).click();
+  await expect(page.locator('.game-status').getByText('6 attempts remaining', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('tile-0-0')).toHaveText('');
+  const second = await savedGame(page, 'practiceGame');
+  expect(second.id).not.toBe(first.id);
+
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.keyboard.type('CRANE');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.game-status').getByText('5 attempts remaining', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('tile-0-0')).toHaveText('C');
+});
+
+test('import and reset clear a typed draft from the previous game', async ({ page }) => {
+  await openGame(page);
+  await page.keyboard.type('CR');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const data = await page.evaluate(() => JSON.parse(localStorage.getItem('fivefold:v1')!));
+  data.tutorialSeen = true;
+  await page.getByLabel('Import Fivefold save file').setInputFiles({ name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+  await page.getByRole('button', { name: 'Import backup' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByTestId('tile-0-0')).toHaveText('');
+
+  await page.keyboard.type('CR');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Reset all data' }).click();
+  await page.getByRole('button', { name: 'Reset everything' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByTestId('tile-0-0')).toHaveText('');
 });
 
 test('small phones fit the board and keyboard, support touch, and keep dialogs keyboard-accessible', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Dices, Link2 } from 'lucide-react';
 import { normalizeSeed } from '../game/engine/challenge';
@@ -14,6 +14,14 @@ export function ChallengeContent({ initialSeed, hardMode, onCreate, onRandom }: 
   const [seed, setSeed] = useState(initialSeed);
   const [hard, setHard] = useState(hardMode);
   const [error, setError] = useState('');
+  const seedId = useId();
+  const seedHelpId = 'fivefold-seed-help';
+  const seedErrorId = 'fivefold-seed-error';
+  const seedRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    seedRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -27,11 +35,12 @@ export function ChallengeContent({ initialSeed, hardMode, onCreate, onRandom }: 
 
   return (
     <form onSubmit={submit}>
-      <p className="help-intro">Create a puzzle from a short seed. Anyone with the link gets the same answer and rules, with separate progress.</p>
-      <label className="seed-label" htmlFor="challenge-seed">Challenge seed</label>
+      <p className="help-intro">Create a puzzle from a short seed. Anyone with the link gets the same answer and rules, with separate progress. Starting a challenge creates a fresh board; use Surprise me for a new seed.</p>
+      <label className="seed-label" htmlFor={seedId}>Challenge seed</label>
       <input
         className="seed-input"
-        id="challenge-seed"
+        ref={seedRef}
+        id={seedId}
         value={seed}
         onChange={(event) => { setSeed(event.target.value); setError(''); }}
         placeholder="maple-sun-42"
@@ -39,12 +48,12 @@ export function ChallengeContent({ initialSeed, hardMode, onCreate, onRandom }: 
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        aria-describedby="seed-help"
+        aria-describedby={error ? `${seedHelpId} ${seedErrorId}` : seedHelpId}
         aria-invalid={Boolean(error)}
         autoFocus
       />
-      <p className="seed-help" id="seed-help">The link contains the seed and rules, never the answer. Shared results are self-reported.</p>
-      {error && <p className="seed-help seed-error" role="alert">{error}</p>}
+      <p className="seed-help" id={seedHelpId}>The link contains the seed and rules, never the answer. Shared results are self-reported.</p>
+      {error && <p className="seed-help seed-error" id={seedErrorId} role="alert">{error}</p>}
       <div className="setting-row challenge-hard-mode">
         <div className="setting-copy"><span className="setting-label">Hard Mode</span><span className="setting-description">Both players must reuse every revealed clue.</span></div>
         <button className="switch" type="button" role="switch" aria-checked={hard} aria-label="Challenge Hard Mode" onClick={() => setHard(!hard)} />

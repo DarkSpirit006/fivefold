@@ -174,7 +174,7 @@ the online game still works, but offline reloads are unavailable.
 The release was checked with:
 
 - strict TypeScript typecheck and production Vite build;
-- 77 Vitest/Testing Library tests;
+- 80 Vitest/Testing Library tests;
 - Playwright gameplay/persistence/sharing/Hard Mode/challenge isolation/offline
   tests in desktop and mobile Chromium;
 - axe WCAG 2 A/AA, 2.1 A/AA, and 2.2 AA scans of the main game and dialogs in

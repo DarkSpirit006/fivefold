@@ -1,4 +1,4 @@
-import { addUtcDays } from '../game/engine/daily';
+import { addUtcDays, daysBetweenUtc } from '../game/engine/daily';
 import type { Game } from '../game/engine/types';
 
 export interface ModeStats {
@@ -82,6 +82,10 @@ export function recordGameResult(stats: PlayerStats, game: Game, dateKey: string
   if (game.status === 'playing' || game.mode === 'challenge') return stats;
   if (game.mode === 'daily') {
     const won = game.status === 'won';
+    // Completing an archived board after a newer daily result must not move
+    // lastDailyDate backwards, count twice, or extend the current streak.
+    const alreadyRecorded = stats.daily.lastDailyDate !== undefined && daysBetweenUtc(stats.daily.lastDailyDate, dateKey) <= 0;
+    if (alreadyRecorded) return stats;
     const continues = stats.daily.lastDailyDate === addUtcDays(dateKey, -1);
     const currentStreak = won ? (continues ? stats.daily.currentStreak + 1 : 1) : 0;
     const distribution = [...stats.daily.distribution];

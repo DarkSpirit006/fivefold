@@ -15,20 +15,47 @@ interface ModalProps {
 
 export function Modal({ open, onClose, title, subtitle, children, footer, wide = false, closing }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = 'fivefold-dialog-title';
-  const subtitleId = 'fivefold-dialog-subtitle';
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
-    if (open) {
-      const previous = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => { document.body.style.overflow = previous; };
-    }
-  }, [open]);
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    // showModal() itself focuses the first control only when the native dialog
+    // opens. A mutation observer also handles remounted form contents.
+    let frame = 0;
+    let focusTimer = 0;
+    const focusFirstControl = () => {
+      window.clearTimeout(focusTimer);
+      focusTimer = window.setTimeout(() => {
+        if (!dialog.open) return;
+        const target = dialog.querySelector<HTMLElement>('.dialog-body [autofocus]');
+        if (!target) return;
+        if (target.contains(document.activeElement)) return;
+        target.focus({ preventScroll: true });
+        // Native dialog focus steps run after React's effects. Recheck after
+        // the opening transition, but stop once the user moves focus.
+        if (!target.contains(document.activeElement)) {
+          frame = window.requestAnimationFrame(focusFirstControl);
+        }
+      }, 200);
+    };
+    const observer = new MutationObserver(focusFirstControl);
+    observer.observe(dialog, { childList: true, subtree: true });
+    focusFirstControl();
+    return () => {
+      observer.disconnect();
+      window.cancelAnimationFrame(frame);
+      document.body.style.overflow = previous;
+    };
+  }, [open, title, subtitle, footer]);
+
+  const titleId = 'fivefold-dialog-title';
+  const subtitleId = 'fivefold-dialog-subtitle';
 
   return (
     <dialog

@@ -52,6 +52,22 @@ describe('statistics', () => {
     expect(stats.daily.wins).toBe(1);
   });
 
+  it('does not inflate streaks or counts when older daily boards are completed', () => {
+    const current = recordGameResult(createEmptyStats(), completedGame(), '2026-12-06');
+    const older = completedGame({ id: 'daily-2026-12-05', date: '2026-12-05', puzzleNumber: 705 });
+    expect(recordGameResult(current, older, '2026-12-05')).toBe(current);
+    const duplicate = completedGame({ date: '2026-12-05' });
+    expect(recordGameResult(current, duplicate, '2026-12-05')).toBe(current);
+  });
+
+  it('starts a fresh streak when there is a gap between daily dates', () => {
+    const old = recordGameResult(createEmptyStats(), completedGame(), '2026-12-03');
+    const next = recordGameResult(old, completedGame({ id: 'daily-2026-12-06', date: '2026-12-06' }), '2026-12-06');
+    expect(next.daily.currentStreak).toBe(1);
+    expect(next.daily.maxStreak).toBe(1);
+    expect(next.daily.played).toBe(2);
+  });
+
   it('keeps practice statistics independent', () => {
     const practice = completedGame({ id: 'practice-1', mode: 'practice', hardMode: true });
     delete practice.date;
