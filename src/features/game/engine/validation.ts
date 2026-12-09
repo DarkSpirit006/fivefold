@@ -15,11 +15,11 @@ export function validateWord(
 export function validationMessage(result: WordValidation): string {
   switch (result.reason) {
     case 'length':
-      return 'Not enough letters — your word needs five.';
+      return 'That word needs five letters.';
     case 'characters':
       return 'Use five letters from A to Z.';
     case 'dictionary':
-      return 'That word is not in our dictionary.';
+      return 'That word isn’t in Fivefold’s list.';
     default:
       return '';
   }

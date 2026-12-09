@@ -35,14 +35,22 @@ export function ChallengeContent({ initialSeed, hardMode, onCreate, onRandom }: 
 
   return (
     <form onSubmit={submit}>
-      <p className="help-intro">Create a puzzle from a short seed. Anyone with the link gets the same answer and rules, with separate progress. Starting a challenge creates a fresh board; use Surprise me for a new seed.</p>
-      <label className="seed-label" htmlFor={seedId}>Challenge seed</label>
+      <p className="help-intro">
+        Type a short seed or let me pick one. Anyone with the link gets the same puzzle, and their progress stays
+        separate from yours.
+      </p>
+      <label className="seed-label" htmlFor={seedId}>
+        Challenge seed
+      </label>
       <input
         className="seed-input"
         ref={seedRef}
         id={seedId}
         value={seed}
-        onChange={(event) => { setSeed(event.target.value); setError(''); }}
+        onChange={(event) => {
+          setSeed(event.target.value);
+          setError('');
+        }}
         placeholder="maple-sun-42"
         maxLength={64}
         autoComplete="off"
@@ -52,15 +60,44 @@ export function ChallengeContent({ initialSeed, hardMode, onCreate, onRandom }: 
         aria-invalid={Boolean(error)}
         autoFocus
       />
-      <p className="seed-help" id={seedHelpId}>The link contains the seed and rules, never the answer. Shared results are self-reported.</p>
-      {error && <p className="seed-help seed-error" id={seedErrorId} role="alert">{error}</p>}
+      <p className="seed-help" id={seedHelpId}>
+        The link includes the seed and Hard Mode setting, but not the answer.
+      </p>
+      {error && (
+        <p className="seed-help seed-error" id={seedErrorId} role="alert">
+          {error}
+        </p>
+      )}
       <div className="setting-row challenge-hard-mode">
-        <div className="setting-copy"><span className="setting-label">Hard Mode</span><span className="setting-description">Both players must reuse every revealed clue.</span></div>
-        <button className="switch" type="button" role="switch" aria-checked={hard} aria-label="Challenge Hard Mode" onClick={() => setHard(!hard)} />
+        <div className="setting-copy">
+          <span className="setting-label">Hard Mode</span>
+          <span className="setting-description">Every revealed clue must be used in the next guess.</span>
+        </div>
+        <button
+          className="switch"
+          type="button"
+          role="switch"
+          aria-checked={hard}
+          aria-label="Challenge Hard Mode"
+          onClick={() => setHard(!hard)}
+        />
       </div>
       <div className="seed-actions">
-        <button className="button button-quiet" type="button" onClick={() => { setSeed(onRandom()); setError(''); }}><Dices aria-hidden="true" />Surprise me</button>
-        <button className="button button-primary" type="submit"><Link2 aria-hidden="true" />Start challenge</button>
+        <button
+          className="button button-quiet"
+          type="button"
+          onClick={() => {
+            setSeed(onRandom());
+            setError('');
+          }}
+        >
+          <Dices aria-hidden="true" />
+          Surprise me
+        </button>
+        <button className="button button-primary" type="submit">
+          <Link2 aria-hidden="true" />
+          Start challenge
+        </button>
       </div>
     </form>
   );

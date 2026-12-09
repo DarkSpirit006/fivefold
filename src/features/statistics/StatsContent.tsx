@@ -32,10 +32,22 @@ export function StatsContent({ stats, achievements, history, dailyGames, onRevie
   return (
     <div>
       <div className="stats-summary" role="group" aria-label="Daily statistics">
-        <div className="stat-cell"><strong className="stat-value">{stats.daily.played}</strong><span className="stat-label">Played</span></div>
-        <div className="stat-cell"><strong className="stat-value">{getWinPercentage(stats.daily.wins, stats.daily.played)}%</strong><span className="stat-label">Win rate</span></div>
-        <div className="stat-cell"><strong className="stat-value">{stats.daily.currentStreak}</strong><span className="stat-label">Current streak</span></div>
-        <div className="stat-cell"><strong className="stat-value">{stats.daily.maxStreak}</strong><span className="stat-label">Best</span></div>
+        <div className="stat-cell">
+          <strong className="stat-value">{stats.daily.played}</strong>
+          <span className="stat-label">Played</span>
+        </div>
+        <div className="stat-cell">
+          <strong className="stat-value">{getWinPercentage(stats.daily.wins, stats.daily.played)}%</strong>
+          <span className="stat-label">Win rate</span>
+        </div>
+        <div className="stat-cell">
+          <strong className="stat-value">{stats.daily.currentStreak}</strong>
+          <span className="stat-label">Current streak</span>
+        </div>
+        <div className="stat-cell">
+          <strong className="stat-value">{stats.daily.maxStreak}</strong>
+          <span className="stat-label">Best</span>
+        </div>
       </div>
 
       <h3 className="section-heading">Guess distribution</h3>
@@ -46,7 +58,13 @@ export function StatsContent({ stats, achievements, history, dailyGames, onRevie
             <div className="distribution-row" key={attempts}>
               <span>{attempts}</span>
               <div className="distribution-track">
-                <div className={`distribution-bar${count === 0 ? ' is-empty' : ''}${count === maxDistribution && count > 0 ? ' is-best' : ''}`} style={{ width: `${Math.max(8, (count / maxDistribution) * 100)}%` }} aria-label={`${count} wins in ${attempts} guesses`}>{count}</div>
+                <div
+                  className={`distribution-bar${count === 0 ? ' is-empty' : ''}${count === maxDistribution && count > 0 ? ' is-best' : ''}`}
+                  style={{ width: `${Math.max(8, (count / maxDistribution) * 100)}%` }}
+                  aria-label={`${count} wins in ${attempts} guesses`}
+                >
+                  {count}
+                </div>
               </div>
             </div>
           );
@@ -55,9 +73,18 @@ export function StatsContent({ stats, achievements, history, dailyGames, onRevie
 
       <h3 className="section-heading">Practice record</h3>
       <div className="practice-summary">
-        <div className="practice-stat"><strong>{stats.practice.played}</strong><span>Completed</span></div>
-        <div className="practice-stat"><strong>{getWinPercentage(stats.practice.wins, stats.practice.played)}%</strong><span>Win rate</span></div>
-        <div className="practice-stat"><strong>{stats.practice.maxStreak}</strong><span>Best streak</span></div>
+        <div className="practice-stat">
+          <strong>{stats.practice.played}</strong>
+          <span>Completed</span>
+        </div>
+        <div className="practice-stat">
+          <strong>{getWinPercentage(stats.practice.wins, stats.practice.played)}%</strong>
+          <span>Win rate</span>
+        </div>
+        <div className="practice-stat">
+          <strong>{stats.practice.maxStreak}</strong>
+          <span>Best streak</span>
+        </div>
       </div>
 
       <h3 className="section-heading">Achievements</h3>
@@ -68,11 +95,20 @@ export function StatsContent({ stats, achievements, history, dailyGames, onRevie
           const Icon = achievementIcons[achievement.id];
           return (
             <div className={`achievement${unlocked ? '' : ' is-locked'}`} key={achievement.id}>
-              <span className="achievement-icon"><Icon aria-hidden="true" /></span>
+              <span className="achievement-icon">
+                <Icon aria-hidden="true" />
+              </span>
               <span className="achievement-copy">
-                <span className="achievement-title">{achievement.title}{unlocked && <Award className="achievement-unlocked" role="img" aria-label="Unlocked" />}</span>
+                <span className="achievement-title">
+                  {achievement.title}
+                  {unlocked && <Award className="achievement-unlocked" role="img" aria-label="Unlocked" />}
+                </span>
                 <span className="achievement-description">{achievement.description}</span>
-                {!unlocked && <span className="achievement-progress">{progress} / {achievement.target}</span>}
+                {!unlocked && (
+                  <span className="achievement-progress">
+                    {progress} / {achievement.target}
+                  </span>
+                )}
               </span>
             </div>
           );
@@ -85,8 +121,19 @@ export function StatsContent({ stats, achievements, history, dailyGames, onRevie
           <div className="history-list">
             {unfinished.slice(0, 5).map((game) => (
               <div className="history-row" key={game.id}>
-                <div className="history-main"><span className="history-title">Daily #{game.puzzleNumber}</span><span className="history-meta">{formatShortDate(game.date!)} · {game.guesses.length}/6 guesses</span></div>
-                <button className="button button-small button-quiet" type="button" onClick={() => onReviewDaily(game.date!)}>Resume</button>
+                <div className="history-main">
+                  <span className="history-title">Daily #{game.puzzleNumber}</span>
+                  <span className="history-meta">
+                    {formatShortDate(game.date!)} · {game.guesses.length}/6 guesses
+                  </span>
+                </div>
+                <button
+                  className="button button-small button-quiet"
+                  type="button"
+                  onClick={() => onReviewDaily(game.date!)}
+                >
+                  Resume
+                </button>
               </div>
             ))}
           </div>
@@ -104,19 +151,36 @@ export function StatsContent({ stats, achievements, history, dailyGames, onRevie
             return (
               <div className="history-row" key={entry.id}>
                 <div className="history-main">
-                  <span className="history-title">{entry.mode === 'daily' ? `Daily #${entry.puzzleNumber ?? '—'}` : 'Practice'} · {formatShortDate(entry.date)}</span>
-                  <span className="history-meta">{entry.won ? `Solved in ${entry.attempts}/6` : 'Not solved'}{entry.hardMode ? ' · Hard Mode' : ''}</span>
+                  <span className="history-title">
+                    {entry.mode === 'daily' ? `Daily #${entry.puzzleNumber ?? '—'}` : 'Practice'} ·{' '}
+                    {formatShortDate(entry.date)}
+                  </span>
+                  <span className="history-meta">
+                    {entry.won ? `Solved in ${entry.attempts}/6` : 'Not solved'}
+                    {entry.hardMode ? ' · Hard Mode' : ''}
+                  </span>
                 </div>
                 <span className={`history-result${entry.won ? ' is-win' : ''}`}>{entry.won ? 'Win' : 'Loss'}</span>
-                {reviewable
-                  ? <button className="button button-small button-quiet" type="button" onClick={() => onReviewDaily(entry.date)}>Review</button>
-                  : <span className="history-answer">{entry.answer}</span>}
+                {reviewable ? (
+                  <button
+                    className="button button-small button-quiet"
+                    type="button"
+                    onClick={() => onReviewDaily(entry.date)}
+                  >
+                    Review
+                  </button>
+                ) : (
+                  <span className="history-answer">{entry.answer}</span>
+                )}
               </div>
             );
           })}
         </div>
       )}
-      <p className="help-note"><Target className="help-note-icon" aria-hidden="true" />Daily streaks count wins on consecutive UTC dates.</p>
+      <p className="help-note">
+        <Target className="help-note-icon" aria-hidden="true" />
+        Daily streaks count wins on consecutive UTC dates.
+      </p>
     </div>
   );
 }

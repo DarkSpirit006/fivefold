@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Fivefold — A daily word puzzle",
   "short_name": "Fivefold",
-  "description": "A five-letter word game with a UTC daily puzzle, unlimited practice, and seeded challenges.",
+  "description": "A daily five-letter word puzzle with unlimited practice games and friend challenges.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -35,7 +35,7 @@
     {
       "name": "Practice",
       "short_name": "Practice",
-      "description": "Start an unlimited practice puzzle.",
+      "description": "Start a practice puzzle.",
       "url": "./?mode=practice",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }

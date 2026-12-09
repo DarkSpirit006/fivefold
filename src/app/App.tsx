@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PropsWithChildren } from 'react';
 import { Brain, CalendarDays, CircleAlert, Infinity as InfinityIcon, Link2, RefreshCw, WifiOff } from 'lucide-react';
 import { Header } from '../components/Header';
 import { Modal } from '../components/Modal';
@@ -35,19 +34,21 @@ import type { ChallengeSettings } from '../features/game/engine/challenge';
 import type { Game, GameMode } from '../features/game/engine/types';
 import { buildShareContent } from '../features/sharing/engine';
 
-type ModalKind = 'help' | 'stats' | 'settings' | 'result' | 'challenge' | 'confirm-practice' | 'confirm-reset' | 'confirm-import' | null;
+type ModalKind =
+  | 'help'
+  | 'stats'
+  | 'settings'
+  | 'result'
+  | 'challenge'
+  | 'confirm-practice'
+  | 'confirm-reset'
+  | 'confirm-import'
+  | null;
 
 interface InitialRoute {
   mode: GameMode;
   challenge: ChallengeSettings | null;
   invalidChallenge: boolean;
-}
-
-/** Remount form state synchronously when a new challenge draft is requested. */
-function RemountOnChange({ resetKey, children }: PropsWithChildren<{ resetKey: string | number }>) {
-  const [renderedKey, setRenderedKey] = useState(resetKey);
-  if (renderedKey !== resetKey) setRenderedKey(resetKey);
-  return <div key={String(resetKey)} hidden={renderedKey !== resetKey}>{children}</div>;
 }
 
 function readInitialRoute(): InitialRoute {
@@ -62,7 +63,10 @@ function readInitialRoute(): InitialRoute {
 
 function announceEvaluation(word: string, evaluation: ReturnType<typeof evaluateGuess>): string {
   const labels = { correct: 'correct', present: 'present', absent: 'absent' } as const;
-  return `${word.split('').map((letter, index) => `${letter} ${labels[evaluation[index]!]}`).join(', ')}.`;
+  return `${word
+    .split('')
+    .map((letter, index) => `${letter} ${labels[evaluation[index]!]}`)
+    .join(', ')}.`;
 }
 
 export default function App() {
@@ -95,15 +99,18 @@ export default function App() {
     revealTimers.current = [];
   }, []);
 
-  const resetBoardState = useCallback((allowCompletedResult = true) => {
-    clearRevealTimers();
-    setDraft('');
-    setRevealingRow(null);
-    setRevealedThrough(-1);
-    setInvalidNonce(0);
-    setAllowResult(allowCompletedResult);
-    setLiveMessage('');
-  }, [clearRevealTimers]);
+  const resetBoardState = useCallback(
+    (allowCompletedResult = true) => {
+      clearRevealTimers();
+      setDraft('');
+      setRevealingRow(null);
+      setRevealedThrough(-1);
+      setInvalidNonce(0);
+      setAllowResult(allowCompletedResult);
+      setLiveMessage('');
+    },
+    [clearRevealTimers],
+  );
 
   const clock = useUtcClock();
   const serviceWorker = useServiceWorker();
@@ -117,7 +124,12 @@ export default function App() {
       const response = await fetch(`${import.meta.env.BASE_URL}words/accepted.txt`, { cache: 'no-cache' });
       if (!response.ok) throw new Error('Dictionary request failed.');
       const text = await response.text();
-      const words = new Set(text.split(/\r?\n/).map((word) => word.trim().toUpperCase()).filter((word) => /^[A-Z]{5}$/.test(word)));
+      const words = new Set(
+        text
+          .split(/\r?\n/)
+          .map((word) => word.trim().toUpperCase())
+          .filter((word) => /^[A-Z]{5}$/.test(word)),
+      );
       if (words.size < 8000) throw new Error('Dictionary is incomplete.');
       setAcceptedWords(words);
     } catch {
@@ -126,16 +138,21 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => { void loadDictionary(); }, [loadDictionary]);
+  useEffect(() => {
+    void loadDictionary();
+  }, [loadDictionary]);
 
   useEffect(() => {
     if (!state.dailyGames[clock.dateKey]) {
-      dispatch({ type: 'ENSURE_DAILY', game: { ...createDailyGame(clock.dateKey), hardMode: state.settings.hardMode } });
+      dispatch({
+        type: 'ENSURE_DAILY',
+        game: { ...createDailyGame(clock.dateKey), hardMode: state.settings.hardMode },
+      });
     }
     if (previousToday.current !== clock.dateKey) {
       if (dailyDate === previousToday.current) setDailyDate(clock.dateKey);
       previousToday.current = clock.dateKey;
-      showToast('A new daily puzzle is ready. Previous unfinished boards are saved in Statistics.');
+      showToast('Today’s puzzle is ready. Older unfinished games are in Statistics.');
     }
   }, [clock.dateKey, dailyDate, dispatch, showToast, state.dailyGames, state.settings.hardMode]);
 
@@ -148,24 +165,39 @@ export default function App() {
 
   useEffect(() => {
     if (initialRoute.invalidChallenge) {
-      showToast('That challenge link is invalid. Opening today’s daily puzzle instead.', 'error');
+      showToast('That challenge link doesn’t work. Opening today’s puzzle instead.', 'error');
       const url = new URL(window.location.href);
       url.searchParams.delete(CHALLENGE_PARAM);
       window.history.replaceState({}, '', url);
     }
     if (initialRoute.challenge) {
-      const game = state.challengeGame?.seed === initialRoute.challenge.seed && state.challengeGame.hardMode === initialRoute.challenge.hardMode
-        ? state.challengeGame
-        : createChallengeGame(initialRoute.challenge);
+      const game =
+        state.challengeGame?.seed === initialRoute.challenge.seed &&
+        state.challengeGame.hardMode === initialRoute.challenge.hardMode
+          ? state.challengeGame
+          : createChallengeGame(initialRoute.challenge);
       dispatch({ type: 'ENSURE_CHALLENGE', game });
     }
   }, [dispatch, initialRoute, showToast, state.challengeGame]);
 
   const currentGame: Game = useMemo(() => {
     if (mode === 'daily') return state.dailyGames[dailyDate] ?? state.dailyGames[clock.dateKey]!;
-    if (mode === 'practice') return state.practiceGame ?? createPracticeGame(state.recentWords, state.settings.hardMode).game;
-    return state.challengeGame ?? (initialRoute.challenge ? createChallengeGame(initialRoute.challenge) : createDailyGame());
-  }, [mode, state.dailyGames, state.practiceGame, state.challengeGame, state.recentWords, state.settings.hardMode, dailyDate, clock.dateKey, initialRoute.challenge]);
+    if (mode === 'practice')
+      return state.practiceGame ?? createPracticeGame(state.recentWords, state.settings.hardMode).game;
+    return (
+      state.challengeGame ?? (initialRoute.challenge ? createChallengeGame(initialRoute.challenge) : createDailyGame())
+    );
+  }, [
+    mode,
+    state.dailyGames,
+    state.practiceGame,
+    state.challengeGame,
+    state.recentWords,
+    state.settings.hardMode,
+    dailyDate,
+    clock.dateKey,
+    initialRoute.challenge,
+  ]);
 
   useEffect(() => {
     clearRevealTimers();
@@ -177,10 +209,13 @@ export default function App() {
     setLiveMessage('');
   }, [clearRevealTimers, currentGame.id]);
 
-  useEffect(() => () => {
-    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
-    clearRevealTimers();
-  }, [clearRevealTimers]);
+  useEffect(
+    () => () => {
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+      clearRevealTimers();
+    },
+    [clearRevealTimers],
+  );
 
   useEffect(() => {
     const wasOpen = previousModal.current !== null;
@@ -222,18 +257,21 @@ export default function App() {
 
   const focusGame = useCallback(() => gameRegionRef.current?.focus({ preventScroll: true }), []);
 
-  const changeMode = useCallback((nextMode: GameMode) => {
-    if (nextMode === 'challenge') {
-      setChallengeSeed('');
-      setChallengeDraftKey((value) => value + 1);
-      openModal('challenge');
-      return;
-    }
-    setMode(nextMode);
-    if (nextMode === 'daily') setDailyDate(clock.dateKey);
-    updateUrl(nextMode);
-    focusGame();
-  }, [clock.dateKey, focusGame, openModal, updateUrl]);
+  const changeMode = useCallback(
+    (nextMode: GameMode) => {
+      if (nextMode === 'challenge') {
+        setChallengeSeed('');
+        setChallengeDraftKey((value) => value + 1);
+        openModal('challenge');
+        return;
+      }
+      setMode(nextMode);
+      if (nextMode === 'daily') setDailyDate(clock.dateKey);
+      updateUrl(nextMode);
+      focusGame();
+    },
+    [clock.dateKey, focusGame, openModal, updateUrl],
+  );
 
   const goHome = useCallback(() => {
     setMode('daily');
@@ -245,33 +283,57 @@ export default function App() {
 
   const dictionaryRequired = !state.settings.allowNonWordGuesses;
 
-  const handleLetter = useCallback((letter: string) => {
-    if (revealingRow !== null || currentGame.status !== 'playing' || modal !== null || (dictionaryRequired && !acceptedWords)) return;
-    setDraft((previous) => previous.length < 5 ? previous + letter : previous);
-    play('key');
-    vibrate(5);
-    focusGame();
-  }, [acceptedWords, currentGame.status, dictionaryRequired, focusGame, modal, play, revealingRow, vibrate]);
+  const handleLetter = useCallback(
+    (letter: string) => {
+      if (
+        revealingRow !== null ||
+        currentGame.status !== 'playing' ||
+        modal !== null ||
+        (dictionaryRequired && !acceptedWords)
+      )
+        return;
+      setDraft((previous) => (previous.length < 5 ? previous + letter : previous));
+      play('key');
+      vibrate(5);
+      focusGame();
+    },
+    [acceptedWords, currentGame.status, dictionaryRequired, focusGame, modal, play, revealingRow, vibrate],
+  );
 
   const handleBackspace = useCallback(() => {
-    if (revealingRow !== null || currentGame.status !== 'playing' || modal !== null || (dictionaryRequired && !acceptedWords)) return;
+    if (
+      revealingRow !== null ||
+      currentGame.status !== 'playing' ||
+      modal !== null ||
+      (dictionaryRequired && !acceptedWords)
+    )
+      return;
     setDraft((previous) => previous.slice(0, -1));
     play('key');
     focusGame();
   }, [acceptedWords, currentGame.status, dictionaryRequired, focusGame, modal, play, revealingRow]);
 
-  const rejectGuess = useCallback((message: string) => {
-    setInvalidNonce((value) => value + 1);
-    setLiveMessage(message);
-    showToast(message, 'error');
-    play('error');
-    vibrate([15, 35, 15]);
-  }, [play, showToast, vibrate]);
+  const rejectGuess = useCallback(
+    (message: string) => {
+      setInvalidNonce((value) => value + 1);
+      setLiveMessage(message);
+      showToast(message, 'error');
+      play('error');
+      vibrate([15, 35, 15]);
+    },
+    [play, showToast, vibrate],
+  );
 
   const handleSubmit = useCallback(() => {
-    if (revealingRow !== null || currentGame.status !== 'playing' || modal !== null || (dictionaryRequired && !acceptedWords)) return;
+    if (
+      revealingRow !== null ||
+      currentGame.status !== 'playing' ||
+      modal !== null ||
+      (dictionaryRequired && !acceptedWords)
+    )
+      return;
     if (draft.length !== 5) {
-      rejectGuess('Not enough letters — your word needs five.');
+      rejectGuess('That word needs five letters.');
       return;
     }
     const validation = validateWord(draft, acceptedWords, state.settings.allowNonWordGuesses);
@@ -280,7 +342,7 @@ export default function App() {
       return;
     }
     if (currentGame.guesses.some((guess) => guess.word === draft)) {
-      rejectGuess('You already tried that word. Try a different guess.');
+      rejectGuess('You’ve already tried that word.');
       return;
     }
     if (currentGame.hardMode) {
@@ -310,17 +372,42 @@ export default function App() {
 
     const reduced = state.settings.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const revealDuration = reduced ? 20 : 680;
-    revealTimers.current.push(window.setTimeout(() => {
-      setRevealingRow(null);
-      setRevealedThrough(guesses.length - 1);
-      setLiveMessage(`${announceEvaluation(guess.word, guess.evaluation)} ${status === 'won' ? `Solved in ${guesses.length} guesses.` : status === 'lost' ? `No attempts remain. The word was ${currentGame.answer}.` : `${getRemainingAttempts(guesses)} attempts remaining.`}`);
-      if (status === 'won') play('correct');
-      if (status === 'lost') play('complete');
-    }, revealDuration));
-    revealTimers.current.push(window.setTimeout(() => setAllowResult(true), revealDuration + (reduced ? 30 : status === 'won' ? 480 : 140)));
-  }, [acceptedWords, currentGame, dictionaryRequired, dispatch, draft, modal, play, rejectGuess, revealingRow, showToast, state.settings.allowNonWordGuesses, state.settings.reducedMotion, vibrate]);
+    revealTimers.current.push(
+      window.setTimeout(() => {
+        setRevealingRow(null);
+        setRevealedThrough(guesses.length - 1);
+        setLiveMessage(
+          `${announceEvaluation(guess.word, guess.evaluation)} ${status === 'won' ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}.` : status === 'lost' ? `No attempts remain. The word was ${currentGame.answer}.` : `${getRemainingAttempts(guesses)} attempts remaining.`}`,
+        );
+        if (status === 'won') play('correct');
+        if (status === 'lost') play('complete');
+      }, revealDuration),
+    );
+    revealTimers.current.push(
+      window.setTimeout(() => setAllowResult(true), revealDuration + (reduced ? 30 : status === 'won' ? 480 : 140)),
+    );
+  }, [
+    acceptedWords,
+    currentGame,
+    dictionaryRequired,
+    dispatch,
+    draft,
+    modal,
+    play,
+    rejectGuess,
+    revealingRow,
+    showToast,
+    state.settings.allowNonWordGuesses,
+    state.settings.reducedMotion,
+    vibrate,
+  ]);
 
-  usePhysicalKeyboard({ enabled: modal === null, onLetter: handleLetter, onBackspace: handleBackspace, onSubmit: handleSubmit });
+  usePhysicalKeyboard({
+    enabled: modal === null,
+    onLetter: handleLetter,
+    onBackspace: handleBackspace,
+    onSubmit: handleSubmit,
+  });
 
   const doNewPractice = useCallback(() => {
     resetBoardState();
@@ -330,9 +417,18 @@ export default function App() {
     updateUrl('practice');
     resultShownFor.current = '';
     closeModal();
-    showToast('A fresh practice word is ready.');
+    showToast('New practice word ready.');
     focusGame();
-  }, [closeModal, dispatch, focusGame, resetBoardState, showToast, state.recentWords, state.settings.hardMode, updateUrl]);
+  }, [
+    closeModal,
+    dispatch,
+    focusGame,
+    resetBoardState,
+    showToast,
+    state.recentWords,
+    state.settings.hardMode,
+    updateUrl,
+  ]);
 
   const startPractice = useCallback(() => {
     setMode('practice');
@@ -341,63 +437,80 @@ export default function App() {
   }, [focusGame, updateUrl]);
 
   const requestNewPractice = useCallback(() => {
-    if (mode === 'practice' && currentGame.status === 'playing' && currentGame.guesses.length > 0) openModal('confirm-practice');
+    if (mode === 'practice' && currentGame.status === 'playing' && currentGame.guesses.length > 0)
+      openModal('confirm-practice');
     else doNewPractice();
   }, [currentGame.guesses.length, currentGame.status, doNewPractice, mode, openModal]);
 
-  const startChallenge = useCallback((seed: string, hardMode: boolean) => {
-    resetBoardState(false);
-    const settings: ChallengeSettings = { version: 1, seed, hardMode };
-    // A new challenge must always start clean, even for a previously played
-    // seed. Opening a saved link still restores that link's existing progress.
-    const existing = state.challengeGame?.seed === seed && state.challengeGame.hardMode === hardMode && state.challengeGame.guesses.length === 0 ? state.challengeGame : null;
-    const game = existing ?? createChallengeGame(settings);
-    dispatch({ type: 'ENSURE_CHALLENGE', game });
-    setMode('challenge');
-    updateUrl('challenge', settings);
-    resultShownFor.current = '';
-    closeModal();
-    showToast(existing ? 'Your saved challenge has been restored.' : 'Challenge ready. The link never contains the answer.');
-    focusGame();
-  }, [closeModal, dispatch, focusGame, resetBoardState, showToast, state.challengeGame, updateUrl]);
+  const startChallenge = useCallback(
+    (seed: string, hardMode: boolean) => {
+      resetBoardState(false);
+      const settings: ChallengeSettings = { version: 1, seed, hardMode };
+      // Reusing a played seed starts from a blank board. Saved links still restore progress.
+      const existing =
+        state.challengeGame?.seed === seed &&
+        state.challengeGame.hardMode === hardMode &&
+        state.challengeGame.guesses.length === 0
+          ? state.challengeGame
+          : null;
+      const game = existing ?? createChallengeGame(settings);
+      dispatch({ type: 'ENSURE_CHALLENGE', game });
+      setMode('challenge');
+      updateUrl('challenge', settings);
+      resultShownFor.current = '';
+      closeModal();
+      showToast(existing ? 'Saved challenge loaded.' : 'Challenge ready. Copy the link to send it.');
+      focusGame();
+    },
+    [closeModal, dispatch, focusGame, resetBoardState, showToast, state.challengeGame, updateUrl],
+  );
 
-  const reviewDaily = useCallback((date: string) => {
-    clearRevealTimers();
-    setMode('daily');
-    setDailyDate(state.dailyGames[date]?.date ?? date);
-    updateUrl('daily');
-    resultShownFor.current = '';
-    closeModal();
-  }, [clearRevealTimers, closeModal, state.dailyGames, updateUrl]);
+  const reviewDaily = useCallback(
+    (date: string) => {
+      clearRevealTimers();
+      setMode('daily');
+      setDailyDate(state.dailyGames[date]?.date ?? date);
+      updateUrl('daily');
+      resultShownFor.current = '';
+      closeModal();
+    },
+    [clearRevealTimers, closeModal, state.dailyGames, updateUrl],
+  );
 
   const shareResult = useCallback(async () => {
     const content = buildShareContent(currentGame, currentGame.mode === 'challenge' ? window.location.href : undefined);
     const result = await shareContent(content);
     if (result === 'shared') showToast('Result shared.', 'success');
-    else if (result === 'copied') showToast('Spoiler-free result copied to your clipboard.', 'success');
+    else if (result === 'copied') showToast('Result copied. No spoilers included.', 'success');
     else if (result === 'failed') showToast('Sharing is unavailable. Your browser blocked clipboard access.', 'error');
   }, [currentGame, showToast]);
 
   const copyChallengeLink = useCallback(async () => {
     const copied = await copyText(window.location.href);
-    showToast(copied ? 'Challenge link copied.' : 'Could not copy the link. You can copy it from the address bar.', copied ? 'success' : 'error');
+    showToast(
+      copied ? 'Challenge link copied.' : 'Could not copy the link. You can copy it from the address bar.',
+      copied ? 'success' : 'error',
+    );
   }, [showToast]);
 
   const handleExport = useCallback(() => {
     downloadJson(`fivefold-save-${getUtcDateKey()}.json`, exportData(state));
-    showToast('Your data has been exported.', 'success');
+    showToast('Backup downloaded.', 'success');
   }, [showToast, state]);
 
-  const handleImport = useCallback(async (file: File) => {
-    try {
-      const text = await readFileAsText(file);
-      const data = parseImportedData(text);
-      setPendingImport(data);
-      openModal('confirm-import');
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'That save file could not be imported.', 'error');
-    }
-  }, [openModal, showToast]);
+  const handleImport = useCallback(
+    async (file: File) => {
+      try {
+        const text = await readFileAsText(file);
+        const data = parseImportedData(text);
+        setPendingImport(data);
+        openModal('confirm-import');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'That save file could not be imported.', 'error');
+      }
+    },
+    [openModal, showToast],
+  );
 
   const confirmImport = useCallback(() => {
     if (!pendingImport) return;
@@ -409,7 +522,7 @@ export default function App() {
     updateUrl('daily');
     resultShownFor.current = '';
     closeModal();
-    showToast('Save imported successfully.', 'success');
+    showToast('Backup imported.', 'success');
   }, [closeModal, clock.dateKey, dispatch, pendingImport, resetBoardState, showToast, updateUrl]);
 
   const resetAll = useCallback(() => {
@@ -421,21 +534,39 @@ export default function App() {
     resultShownFor.current = '';
     setPendingImport(null);
     closeModal();
-    showToast('All local Fivefold data has been reset.');
+    showToast('All progress reset.');
   }, [closeModal, clock.dateKey, dispatch, resetBoardState, showToast, updateUrl]);
 
-  const handleSettings = useCallback((settings: Partial<Settings>) => dispatch({ type: 'SET_SETTINGS', settings }), [dispatch]);
-  const keyboard = useMemo(() => getKeyboardUpdates(revealingRow !== null ? currentGame.guesses.slice(0, -1) : currentGame.guesses), [currentGame.guesses, revealingRow]);
-  const inputLocked = revealingRow !== null || currentGame.status !== 'playing' || (dictionaryRequired && !acceptedWords) || modal !== null;
+  const handleSettings = useCallback(
+    (settings: Partial<Settings>) => dispatch({ type: 'SET_SETTINGS', settings }),
+    [dispatch],
+  );
+  const keyboard = useMemo(
+    () => getKeyboardUpdates(revealingRow !== null ? currentGame.guesses.slice(0, -1) : currentGame.guesses),
+    [currentGame.guesses, revealingRow],
+  );
+  const inputLocked =
+    revealingRow !== null ||
+    currentGame.status !== 'playing' ||
+    (dictionaryRequired && !acceptedWords) ||
+    modal !== null;
   const attemptsRemaining = getRemainingAttempts(currentGame.guesses);
   const reviewingPastDaily = mode === 'daily' && dailyDate !== clock.dateKey;
 
   const modalCopy = {
     help: { title: 'How to play', subtitle: 'Guess the five-letter word in six tries.' },
-    stats: { title: 'Your progress', subtitle: 'Daily and Practice results.' },
-    settings: { title: 'Settings', subtitle: 'Preferences and saved data.' },
-    result: { title: currentGame.status === 'won' ? 'Puzzle complete' : 'The word is revealed', subtitle: currentGame.mode === 'daily' ? `Daily Challenge #${currentGame.puzzleNumber}` : currentGame.mode === 'practice' ? 'Practice puzzle' : 'Seeded challenge' },
-    challenge: { title: 'Challenge a friend', subtitle: 'Share a reproducible puzzle.' },
+    stats: { title: 'Your stats', subtitle: 'Daily and Practice results.' },
+    settings: { title: 'Settings', subtitle: 'Game settings and saved progress.' },
+    result: {
+      title: currentGame.status === 'won' ? 'Puzzle complete' : 'The word is revealed',
+      subtitle:
+        currentGame.mode === 'daily'
+          ? `Daily Challenge #${currentGame.puzzleNumber}`
+          : currentGame.mode === 'practice'
+            ? 'Practice puzzle'
+            : 'Friend challenge',
+    },
+    challenge: { title: 'Challenge a friend', subtitle: 'Send a friend the same five-letter puzzle.' },
     'confirm-practice': { title: 'Start a new word?', subtitle: 'Your current practice board will be replaced.' },
     'confirm-reset': { title: 'Reset everything?', subtitle: 'This cannot be undone.' },
     'confirm-import': { title: 'Replace your saved data?', subtitle: 'Importing a backup replaces current progress.' },
@@ -443,52 +574,190 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#game">Skip to game</a>
-      <Header onStats={() => openModal('stats')} onHelp={() => openModal('help')} onSettings={() => openModal('settings')} onHome={goHome} />
+      <a className="skip-link" href="#game">
+        Skip to game
+      </a>
+      <Header
+        onStats={() => openModal('stats')}
+        onHelp={() => openModal('help')}
+        onSettings={() => openModal('settings')}
+        onHome={goHome}
+      />
 
       <div className="notice-stack" aria-live="polite">
-        {storageWarning && <div className="notice"><span className="notice-copy"><CircleAlert aria-hidden="true" />{storageWarning}</span></div>}
-        {!serviceWorker.online && <div className="notice"><span className="notice-copy"><WifiOff aria-hidden="true" />You’re offline. {serviceWorker.offlineReady ? 'Fivefold is ready to play.' : 'Keep this tab open to continue your current game.'}</span></div>}
-        {serviceWorker.updateAvailable && <div className="notice"><span className="notice-copy"><RefreshCw aria-hidden="true" />A new version is ready. Your current game will not be interrupted.</span><button type="button" onClick={serviceWorker.applyUpdate}>Update</button></div>}
+        {storageWarning && (
+          <div className="notice">
+            <span className="notice-copy">
+              <CircleAlert aria-hidden="true" />
+              {storageWarning}
+            </span>
+          </div>
+        )}
+        {!serviceWorker.online && (
+          <div className="notice">
+            <span className="notice-copy">
+              <WifiOff aria-hidden="true" />
+              You’re offline.{' '}
+              {serviceWorker.offlineReady
+                ? 'Fivefold is ready to play.'
+                : 'Keep this tab open to continue your current game.'}
+            </span>
+          </div>
+        )}
+        {serviceWorker.updateAvailable && (
+          <div className="notice">
+            <span className="notice-copy">
+              <RefreshCw aria-hidden="true" />
+              An update is ready. Your current game can stay open.
+            </span>
+            <button type="button" onClick={serviceWorker.applyUpdate}>
+              Update
+            </button>
+          </div>
+        )}
       </div>
 
       <main className="play-layout" id="game" tabIndex={-1}>
         <section className="game-column" ref={gameRegionRef} tabIndex={-1} aria-label="Word puzzle game">
           <div className="mode-bar">
             <div className="mode-tabs" role="group" aria-label="Game mode">
-              <button className="mode-tab" type="button" aria-pressed={mode === 'daily'} onClick={() => changeMode('daily')}><CalendarDays aria-hidden="true" />Daily</button>
-              <button className="mode-tab" type="button" aria-pressed={mode === 'practice'} onClick={() => changeMode('practice')}><InfinityIcon aria-hidden="true" />Practice</button>
-              <button className="mode-tab" type="button" aria-pressed={mode === 'challenge'} onClick={() => changeMode('challenge')}><Link2 aria-hidden="true" />Challenge</button>
+              <button
+                className="mode-tab"
+                type="button"
+                aria-pressed={mode === 'daily'}
+                onClick={() => changeMode('daily')}
+              >
+                <CalendarDays aria-hidden="true" />
+                Daily
+              </button>
+              <button
+                className="mode-tab"
+                type="button"
+                aria-pressed={mode === 'practice'}
+                onClick={() => changeMode('practice')}
+              >
+                <InfinityIcon aria-hidden="true" />
+                Practice
+              </button>
+              <button
+                className="mode-tab"
+                type="button"
+                aria-pressed={mode === 'challenge'}
+                onClick={() => changeMode('challenge')}
+              >
+                <Link2 aria-hidden="true" />
+                Challenge
+              </button>
             </div>
             <div className="mode-actions">
-              <span className={`hard-badge${currentGame.hardMode ? ' is-active' : ''}`}><Brain aria-hidden="true" />{currentGame.hardMode ? 'Hard Mode' : 'Classic'}</span>
-              {mode === 'practice' && <button className="icon-button mode-action" type="button" onClick={requestNewPractice} aria-label="New practice word" title="New practice word"><RefreshCw aria-hidden="true" /></button>}
-              {mode === 'challenge' && <>
-                <button className="icon-button mode-action" type="button" onClick={() => void copyChallengeLink()} aria-label="Copy challenge link" title="Copy challenge link"><Link2 aria-hidden="true" /></button>
-                <button className="icon-button mode-action" type="button" onClick={() => changeMode('challenge')} aria-label="Create another challenge" title="Create another challenge"><RefreshCw aria-hidden="true" /></button>
-              </>}
+              <span className={`hard-badge${currentGame.hardMode ? ' is-active' : ''}`}>
+                <Brain aria-hidden="true" />
+                {currentGame.hardMode ? 'Hard Mode' : 'Classic'}
+              </span>
+              {mode === 'practice' && (
+                <button
+                  className="icon-button mode-action"
+                  type="button"
+                  onClick={requestNewPractice}
+                  aria-label="New practice word"
+                  title="New practice word"
+                >
+                  <RefreshCw aria-hidden="true" />
+                </button>
+              )}
+              {mode === 'challenge' && (
+                <>
+                  <button
+                    className="icon-button mode-action"
+                    type="button"
+                    onClick={() => void copyChallengeLink()}
+                    aria-label="Copy challenge link"
+                    title="Copy challenge link"
+                  >
+                    <Link2 aria-hidden="true" />
+                  </button>
+                  <button
+                    className="icon-button mode-action"
+                    type="button"
+                    onClick={() => changeMode('challenge')}
+                    aria-label="Create another challenge"
+                    title="Create another challenge"
+                  >
+                    <RefreshCw aria-hidden="true" />
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
           <div className="game-heading">
-            <p className="eyebrow">{mode === 'daily' ? `Daily Challenge #${currentGame.puzzleNumber}` : mode === 'practice' ? 'Unlimited practice' : 'Seeded challenge'}</p>
-            <h1>{mode === 'daily' ? (reviewingPastDaily ? 'Daily challenge' : 'Today’s word') : mode === 'practice' ? 'Practice puzzle' : 'Seeded challenge'}</h1>
+            <p className="eyebrow">
+              {mode === 'daily'
+                ? `Daily Challenge #${currentGame.puzzleNumber}`
+                : mode === 'practice'
+                  ? 'Unlimited practice'
+                  : 'Friend challenge'}
+            </p>
+            <h1>
+              {mode === 'daily'
+                ? reviewingPastDaily
+                  ? 'Daily challenge'
+                  : 'Today’s word'
+                : mode === 'practice'
+                  ? 'Practice puzzle'
+                  : 'Friend challenge'}
+            </h1>
             <p className="subtitle">
-              {mode === 'daily' ? `${formatShortDate(currentGame.date ?? dailyDate)}${reviewingPastDaily ? '' : ` · Next in ${clock.countdown}`}` : mode === 'practice' ? 'A new word whenever you want' : `Seed: ${currentGame.seed}`}
+              {mode === 'daily'
+                ? `${formatShortDate(currentGame.date ?? dailyDate)}${reviewingPastDaily ? '' : ` · Next in ${clock.countdown}`}`
+                : mode === 'practice'
+                  ? 'Play as many words as you like'
+                  : `Seed: ${currentGame.seed}`}
             </p>
           </div>
 
           <div className="board-wrap">
-            <Board game={currentGame} draft={draft} revealingRow={revealingRow} invalidNonce={invalidNonce} revealedThrough={revealedThrough} />
+            <Board
+              game={currentGame}
+              draft={draft}
+              revealingRow={revealingRow}
+              invalidNonce={invalidNonce}
+              revealedThrough={revealedThrough}
+            />
           </div>
-          <Keyboard keyboard={keyboard} disabled={inputLocked} onLetter={handleLetter} onBackspace={handleBackspace} onSubmit={handleSubmit} />
+          <Keyboard
+            keyboard={keyboard}
+            disabled={inputLocked}
+            onLetter={handleLetter}
+            onBackspace={handleBackspace}
+            onSubmit={handleSubmit}
+          />
           <div className="game-status" aria-live="polite">
-            {dictionaryRequired && dictionaryError ? <button className="text-button" type="button" onClick={() => void loadDictionary()}>Dictionary couldn’t load. Tap to retry.</button>
-              : dictionaryRequired && !acceptedWords ? 'Preparing the local dictionary…'
-                : currentGame.status === 'playing' ? `${attemptsRemaining} ${attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining${revealingRow !== null ? ' · Revealing…' : ''}`
-                  : <button className="text-button" type="button" onClick={() => { resultShownFor.current = ''; openModal('result'); }}>{currentGame.status === 'won' ? `Solved in ${currentGame.guesses.length}/6` : 'Puzzle complete'} · View result</button>}
+            {dictionaryRequired && dictionaryError ? (
+              <button className="text-button" type="button" onClick={() => void loadDictionary()}>
+                Word list couldn’t load. Tap to retry.
+              </button>
+            ) : dictionaryRequired && !acceptedWords ? (
+              'Loading the word list…'
+            ) : currentGame.status === 'playing' ? (
+              `${attemptsRemaining} ${attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining${revealingRow !== null ? ' · Revealing…' : ''}`
+            ) : (
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => {
+                  resultShownFor.current = '';
+                  openModal('result');
+                }}
+              >
+                {currentGame.status === 'won' ? `Solved in ${currentGame.guesses.length}/6` : 'Puzzle complete'} · View
+                result
+              </button>
+            )}
           </div>
-          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{liveMessage}</div>
+          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {liveMessage}
+          </div>
         </section>
 
         <GameSideNote
@@ -506,7 +775,11 @@ export default function App() {
 
       <footer className="site-footer">
         <span className="footer-note">Fivefold 1.0.0</span>
-        <span className="footer-links"><button className="text-button" type="button" onClick={() => openModal('settings')}>Credits</button></span>
+        <span className="footer-links">
+          <button className="text-button" type="button" onClick={() => openModal('settings')}>
+            Credits
+          </button>
+        </span>
       </footer>
 
       <Toast toast={toast} />
@@ -518,20 +791,108 @@ export default function App() {
         subtitle={modal ? modalCopy[modal].subtitle : undefined}
         wide={modal === 'stats'}
         closing={modalClosing}
-        footer={modal === 'help' ? <><button className="button button-quiet" type="button" onClick={closeModal}>Skip tutorial</button><button className="button button-primary" type="button" onClick={closeModal} autoFocus>Start playing</button></> : undefined}
+        footer={
+          modal === 'help' ? (
+            <>
+              <button className="button button-quiet" type="button" onClick={closeModal}>
+                Skip tutorial
+              </button>
+              <button className="button button-primary" type="button" onClick={closeModal} autoFocus>
+                Start playing
+              </button>
+            </>
+          ) : undefined
+        }
       >
         {modal === 'help' && <HelpContent />}
-        {modal === 'settings' && <SettingsContent settings={state.settings} onChange={handleSettings} onExport={handleExport} onImport={(file) => { void handleImport(file); }} onReset={() => openModal('confirm-reset')} storageWarning={storageWarning} />}
-        {modal === 'stats' && <StatsContent stats={state.stats} achievements={state.achievements} history={state.history} dailyGames={state.dailyGames} onReviewDaily={reviewDaily} />}
-        {modal === 'result' && <ResultContent game={currentGame} stats={state.stats} countdown={clock.countdown} onShare={() => void shareResult()} onNewPractice={doNewPractice} onNewChallenge={() => changeMode('challenge')} />}
-        {modal === 'challenge' && (
-          <RemountOnChange resetKey={challengeDraftKey}>
-            <ChallengeContent initialSeed={challengeSeed} hardMode={state.settings.hardMode} onCreate={startChallenge} onRandom={() => createRandomSeed()} />
-          </RemountOnChange>
+        {modal === 'settings' && (
+          <SettingsContent
+            settings={state.settings}
+            onChange={handleSettings}
+            onExport={handleExport}
+            onImport={(file) => {
+              void handleImport(file);
+            }}
+            onReset={() => openModal('confirm-reset')}
+            storageWarning={storageWarning}
+          />
         )}
-        {modal === 'confirm-practice' && <><p className="confirm-copy">Your current practice board has {currentGame.guesses.length} {currentGame.guesses.length === 1 ? 'guess' : 'guesses'}. Starting a new word replaces it. Your completed practice statistics are kept.</p><div className="dialog-footer confirm-actions"><button className="button" type="button" onClick={closeModal}>Keep playing</button><button className="button button-primary" type="button" onClick={doNewPractice}>New word</button></div></>}
-        {modal === 'confirm-reset' && <><p className="confirm-copy">This removes all daily and practice progress, statistics, achievements, preferences, and saved games from this browser. Export a backup first if you may want them later.</p><div className="dialog-footer confirm-actions"><button className="button" type="button" onClick={closeModal}>Cancel</button><button className="button button-danger" type="button" onClick={resetAll}>Reset everything</button></div></>}
-        {modal === 'confirm-import' && <><p className="confirm-copy">The selected backup will replace your current Fivefold data. This cannot be undone. Export your current data first if you want to keep it.</p><div className="dialog-footer confirm-actions"><button className="button" type="button" onClick={closeModal}>Cancel</button><button className="button button-primary" type="button" onClick={confirmImport}>Import backup</button></div></>}
+        {modal === 'stats' && (
+          <StatsContent
+            stats={state.stats}
+            achievements={state.achievements}
+            history={state.history}
+            dailyGames={state.dailyGames}
+            onReviewDaily={reviewDaily}
+          />
+        )}
+        {modal === 'result' && (
+          <ResultContent
+            game={currentGame}
+            stats={state.stats}
+            countdown={clock.countdown}
+            onShare={() => void shareResult()}
+            onNewPractice={doNewPractice}
+            onNewChallenge={() => changeMode('challenge')}
+          />
+        )}
+        {modal === 'challenge' && (
+          <ChallengeContent
+            key={challengeDraftKey}
+            initialSeed={challengeSeed}
+            hardMode={state.settings.hardMode}
+            onCreate={startChallenge}
+            onRandom={() => createRandomSeed()}
+          />
+        )}
+        {modal === 'confirm-practice' && (
+          <>
+            <p className="confirm-copy">
+              You’ve used {currentGame.guesses.length} of 6 guesses on this Practice word. Starting over will replace
+              this board, but your stats will stay.
+            </p>
+            <div className="dialog-footer confirm-actions">
+              <button className="button" type="button" onClick={closeModal}>
+                Keep playing
+              </button>
+              <button className="button button-primary" type="button" onClick={doNewPractice}>
+                Start over
+              </button>
+            </div>
+          </>
+        )}
+        {modal === 'confirm-reset' && (
+          <>
+            <p className="confirm-copy">
+              This clears all games, stats, achievements, and settings from this browser. Export a backup first if you
+              might want them later.
+            </p>
+            <div className="dialog-footer confirm-actions">
+              <button className="button" type="button" onClick={closeModal}>
+                Cancel
+              </button>
+              <button className="button button-danger" type="button" onClick={resetAll}>
+                Reset everything
+              </button>
+            </div>
+          </>
+        )}
+        {modal === 'confirm-import' && (
+          <>
+            <p className="confirm-copy">
+              This backup will replace your current progress and settings. Export your current data first if you want to
+              keep it.
+            </p>
+            <div className="dialog-footer confirm-actions">
+              <button className="button" type="button" onClick={closeModal}>
+                Cancel
+              </button>
+              <button className="button button-primary" type="button" onClick={confirmImport}>
+                Import backup
+              </button>
+            </div>
+          </>
+        )}
       </Modal>
     </div>
   );

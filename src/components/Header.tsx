@@ -15,7 +15,7 @@ export function Header({ onStats, onHelp, onSettings, onHome }: HeaderProps) {
         <Logo className="brand-mark" />
         <span className="brand-copy">
           <span className="brand-name">fivefold</span>
-          <span className="brand-tagline">A daily word ritual</span>
+          <span className="brand-tagline">Five letters. Six guesses.</span>
         </span>
       </button>
       <nav className="header-actions" aria-label="Game menu">

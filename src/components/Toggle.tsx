@@ -16,8 +16,14 @@ export function Toggle({ checked, onChange, label, description, disabled = false
   return (
     <div className="setting-row">
       <div className="setting-copy">
-        <span className="setting-label" id={labelId}>{label}</span>
-        {description && <span className="setting-description" id={descriptionId}>{description}</span>}
+        <span className="setting-label" id={labelId}>
+          {label}
+        </span>
+        {description && (
+          <span className="setting-description" id={descriptionId}>
+            {description}
+          </span>
+        )}
       </div>
       <button
         className="switch"

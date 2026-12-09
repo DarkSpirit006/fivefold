@@ -5,7 +5,7 @@ export async function copyText(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    // Fall through to the selection-based fallback.
+    // Try the older selection-based copy method.
   }
 
   try {
@@ -25,7 +25,10 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export async function shareContent(content: { text: string; url?: string }): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
+export async function shareContent(content: {
+  text: string;
+  url?: string;
+}): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
   if (navigator.share) {
     try {
       await navigator.share({ title: 'Fivefold', text: content.text, ...(content.url ? { url: content.url } : {}) });

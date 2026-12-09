@@ -1,10 +1,7 @@
 import { MAX_GUESSES, WORD_LENGTH } from './types';
 import type { GameStatus, Guess, LetterState } from './types';
 
-/**
- * Standard two-pass Wordle evaluation. Exact matches consume answer letters
- * before present letters are considered, so duplicate clues stay accurate.
- */
+/** Score exact matches first so repeated letters are handled correctly. */
 export function evaluateGuess(answer: string, guess: string): LetterState[] {
   const normalizedAnswer = answer.toUpperCase();
   const normalizedGuess = guess.toUpperCase();

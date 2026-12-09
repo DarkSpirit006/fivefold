@@ -9,7 +9,11 @@ export function usePersistentApp() {
 
   useEffect(() => {
     if (!saveData(state)) {
-      setStorageWarning((current) => current ?? 'Progress cannot be saved in this browser. You can keep playing, but a refresh may lose your current game.');
+      setStorageWarning(
+        (current) =>
+          current ??
+          'Progress cannot be saved in this browser. You can keep playing, but a refresh may lose your current game.',
+      );
     }
   }, [state]);
 

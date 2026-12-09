@@ -22,7 +22,10 @@ function withDailyGame(data: PersistedData, game: Game): PersistedData {
 }
 
 function historyEntry(game: Game): HistoryEntry {
-  const date = game.mode === 'daily' ? game.date ?? getUtcDateKey() : getUtcDateKey(game.completedAt ? new Date(game.completedAt) : new Date());
+  const date =
+    game.mode === 'daily'
+      ? (game.date ?? getUtcDateKey())
+      : getUtcDateKey(game.completedAt ? new Date(game.completedAt) : new Date());
   const entry: HistoryEntry = {
     id: `${game.id}:${game.completedAt ?? Date.now()}`,
     mode: game.mode === 'daily' ? 'daily' : 'practice',

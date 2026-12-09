@@ -66,9 +66,8 @@ jobs:
       pages: write
       id-token: write
     steps:
-      # GitHub can briefly return an empty artifact list immediately after upload.
-      # Keep the deployment in a separate job and retry only deployment so that
-      # reruns never create duplicate artifact names in the same workflow run.
+      # GitHub can take a moment to list a newly uploaded artifact.
+      # Deploy separately so retries don't create duplicate artifacts.
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

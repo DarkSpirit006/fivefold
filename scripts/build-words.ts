@@ -61,12 +61,11 @@ const exclusions = new Set(
     .filter((line) => line && !line.startsWith('#')),
 );
 
-// Start with words that are both in SCOWL's smaller lists and in the top 50k
-// OpenSubtitles frequency list. Take a generous pool, then apply the explicit
-// editorial exclusions above. The schedule is generated separately and frozen.
+// Start with common SCOWL words, then remove anything in the exclusion list.
+// The Daily schedule is built separately and committed.
 const rankedCandidates = scowl
   .filter((word) => frequencyRank.has(word))
-  .sort((a, b) => (frequencyRank.get(a)! - frequencyRank.get(b)!) || a.localeCompare(b, 'en'));
+  .sort((a, b) => frequencyRank.get(a)! - frequencyRank.get(b)! || a.localeCompare(b, 'en'));
 const answerPool = rankedCandidates.slice(0, 1800).filter((word) => !exclusions.has(word));
 const answers = uniqueSorted(answerPool);
 
@@ -95,7 +94,14 @@ const metadata = {
       version: '2020.12.07',
       repository: 'https://github.com/deepin-community/scowl',
       commit: '3eaac49325afdd27b7092c8700708ad47a275218',
-      files: ['english-words.10.txt', 'english-words.20.txt', 'english-words.35.txt', 'american-words.10.txt', 'american-words.20.txt', 'american-words.35.txt'],
+      files: [
+        'english-words.10.txt',
+        'english-words.20.txt',
+        'english-words.35.txt',
+        'american-words.10.txt',
+        'american-words.20.txt',
+        'american-words.35.txt',
+      ],
       license: 'SCOWL permissive notice; see THIRD_PARTY_NOTICES.md',
     },
     enable: {

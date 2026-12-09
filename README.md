@@ -1,108 +1,81 @@
 # Fivefold
 
-A five-letter word puzzle for the browser. One new word each UTC day, unlimited
-Practice games, reproducible friend challenges, Hard Mode, local statistics,
-and offline play after the first successful load.
+A small five-letter word game for the browser. Play the daily puzzle, try unlimited Practice games, or send the same puzzle to a friend.
 
-Built with **React 19**, **strict TypeScript**, **Vite**, and a small pure
-TypeScript game engine. No accounts, backend, database, analytics, advertising,
-or external game APIs.
+The game runs in your browser. There are no accounts, ads, analytics, or backend services, and progress stays on your device.
 
 ## Features
 
-- **UTC Daily Challenge** — the same puzzle for everyone on a UTC calendar date,
-  with a versioned 5,844-day schedule from 2025-01-01 through 2040-12-31.
-- **Unlimited Practice** — avoids the 40 most recent Practice answers.
-- **Hard Mode** — every subsequent guess must retain all revealed hints and use
-  newly revealed hints correctly.
-- **Accurate duplicate-letter scoring** — exact letters are allocated before
-  partial matches.
-- **Seeded challenges** — a compact URL contains only the seed and rule settings,
-  never the answer; recipient progress stays separate from Daily/Practice.
-- **Local statistics** — Daily streaks, distribution, history, and achievements.
-  Practice has its own record and contributes to combined achievements, but not
-  Daily streaks. Challenges never affect career statistics.
-- **Accessible presentation** — physical and touch keyboards, labelled board,
-  focus-managed dialogs, screen-reader announcements, light/dark/system themes,
-  a colourblind palette, and reduced motion.
-- **Optional feedback** — sound and haptics are off by default.
-- **Spoiler-free sharing** — square emoji grids with native-share, clipboard,
-  and selection-based fallbacks.
-- **PWA** — locally bundled fonts/icons, web manifest, cache-first dictionary,
-  offline navigation, and explicit update activation.
+- One Daily puzzle per UTC date, with a fixed schedule from 2025 through 2040.
+- Unlimited Practice games that avoid the 40 most recent answers.
+- Hard Mode for players who want every revealed clue to count.
+- Friend challenges that give both players the same answer and rules.
+- Local statistics, streaks, history, and achievements.
+- Light, dark, and colourblind themes, plus reduced-motion and feedback options.
+- Offline play after the first visit.
+- Spoiler-free result sharing.
 
-## Quick start
+## Run locally
 
-Requires **Node.js 20.19+** and npm 10+. Python 3 with Pillow is only needed to
-regenerate the PNG icons; no Python is needed for normal development or builds.
+You’ll need Node.js 20.19+ and npm 10+.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local Vite URL printed in the terminal.
+Vite will print the local URL. Python and Pillow are only needed if you want to rebuild the PNG icons.
+
+### Common commands
 
 ```sh
-npm run typecheck     # strict TypeScript project checks
-npm test             # Vitest + Testing Library
-npm run vocab:verify # reproducible answer/accepted datasets
+npm run typecheck
+npm test
+npm run vocab:verify
 npm run schedule:verify
-npm run build        # production build in dist/
-npm run preview      # serve the production build locally
-npm run test:e2e     # Playwright against the production preview
+npm run build
+npm run preview
+npm run test:e2e
 ```
 
-For a fresh environment, install the browser once before the E2E suite:
+Before running the browser tests on a new machine:
 
 ```sh
 npx playwright install --with-deps chromium
 ```
 
-The Playwright config starts `npm run preview` automatically if port 4173 is not
-already serving. It runs nine scenarios in desktop and mobile Chromium projects.
-The extra-wide 320px touch test is mobile-only by design, so its desktop run is
-skipped.
+The Playwright config starts the production preview automatically if port 4173 is free. Tests run in desktop and mobile Chromium. The 320px touch check is mobile-only, so it is skipped in the desktop project.
 
 ## Project layout
 
 ```text
-src/features/game/engine/   evaluation, validation, Hard Mode, UTC dates,
-                            randomness, Practice selection, challenge encoding
-src/features/statistics/   statistics, streaks, achievements
-src/features/sharing/      spoiler-free result generation
-src/app/                   reducer, game creation, app orchestration
-src/lib/                   save validation/migration, browser helpers
-src/hooks/                 persistence, keyboard, theme, feedback, clock, PWA
-src/components/            accessible shared UI
-src/features/*/components/ board, keyboard, modal content
-src/data/                  generated vocabulary and frozen daily schedule
-public/                    manifest, service worker, dictionary, icons
-scripts/                   reproducible vocab/schedule build and packaging
-tests/                     production Playwright gameplay and accessibility
-licenses/                  retained third-party notices
+src/app/                   app state, reducer, and game setup
+src/features/game/engine/   guessing, scoring, dates, seeds, and Practice logic
+src/features/game/          board, keyboard, results, and game panels
+src/features/challenges/    challenge form
+src/features/statistics/    stats and achievements
+src/features/sharing/       result text
+src/features/settings/      settings and data tools
+src/features/help/          how-to-play content
+src/components/             shared UI
+src/hooks/                 browser and persistence hooks
+src/data/                  word lists and the frozen daily schedule
+public/                    service worker, manifest, word list, and icons
+scripts/                   word-list, schedule, icon, and ZIP scripts
+tests/                     Playwright gameplay and accessibility tests
+licenses/                  third-party notices
 ```
 
-## Data and determinism
+## Word lists and schedule
 
-- **Answers:** 1,581 curated common American-English five-letter words.
-- **Accepted guesses:** 8,648 words from SCOWL (English/American tiers ≤35) plus
-  the public-domain ENABLE list.
-- **Editorial pool:** 2,866 ranked candidates and 556 explicit exclusion entries.
-- **Schedule:** version `v1`, seed phrase
-  `fivefold:daily-schedule:v1:2025-01-01`, generated with FNV-1a, Mulberry32,
-  and Fisher–Yates. Dates after the schedule ends cycle intentionally.
-- **Persistence:** schema version 2, saved in browser `localStorage` under the
-  stable `fivefold:v1` storage key (the key predates the schema-2 migration).
+- 1,581 answers.
+- 8,648 accepted guesses from SCOWL, ENABLE, and FrequencyWords.
+- 2,866 ranked candidates with 556 explicit exclusions.
+- Schedule `v1` covers 5,844 dates, from 2025-01-01 through 2040-12-31. Dates after that cycle through the same schedule.
 
-Dictionary regeneration never silently changes a published answer schedule.
-Keep old schedules and saved games compatible; introduce a new schedule version
-for intentional changes.
+The schedule is generated once and committed, so rebuilding the word lists does not change existing Daily puzzles. Saved games use schema version 2 under the `fivefold:v1` storage key.
 
-### Regenerate vocabulary and schedule
-
-Pinned sources are vendored and checksum-verified. To restore them from their
-upstream commits:
+To rebuild the data:
 
 ```sh
 bash scripts/fetch-vocab.sh
@@ -112,105 +85,54 @@ npm run vocab:verify
 npm run schedule:verify
 ```
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md),
-[DATA_LICENSE.md](DATA_LICENSE.md), and the full notices in `licenses/`.
+See [DATA_LICENSE.md](DATA_LICENSE.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and `licenses/` for the word-list and font notices.
 
 ## Deployment
 
-### Static hosting / subpath
-
-The default build uses relative URLs and works on a static host or subdirectory:
+### Static hosting
 
 ```sh
 npm run build
 ```
 
-Deploy the **entire `dist/` directory**, not just `index.html`. The app must be
-served over HTTPS (or localhost) for service workers and clipboard access.
-
-If you need an absolute base path, set `VITE_BASE_PATH` at build time:
+Upload the whole `dist/` folder. The default build uses relative URLs, so it also works from a subdirectory. For an absolute base path:
 
 ```sh
 VITE_BASE_PATH=/fivefold/ npm run build
 ```
 
-The service worker derives its scope from its own URL, so it supports both root
-and subpath deployments. No SPA route rewrite is required because navigation
-uses query parameters, not history paths.
+Service workers and clipboard access need HTTPS or localhost.
 
 ### GitHub Pages
 
-1. Push the project to a GitHub repository.
-2. In **Settings → Pages → Build and deployment**, choose **GitHub Actions**.
-3. The workflow derives the base path automatically from the repository name;
-   for a user/organization Pages site rather than a project site, change
-   `VITE_BASE_PATH` in `.github/workflows/ci.yml` to `/`.
-4. Push to `main` (or run **CI** manually). The workflow tests, builds with
-   that base, and deploys `dist/` through Pages. No repository write access is
-   needed for normal local development.
+1. Push the project to GitHub.
+2. Open **Settings → Pages** and choose **GitHub Actions**.
+3. Push to `main`, or run the **CI** workflow manually.
 
-A `.nojekyll` file is emitted in `dist/` so Pages serves the assets normally;
-the Pages upload explicitly includes hidden files so this marker is retained.
+The workflow reads the repository name to set the base path. For a user or organisation site at the domain root, change `VITE_BASE_PATH` in `.github/workflows/ci.yml` to `/`.
 
-Artifact upload and deployment run in separate jobs, use the current Pages
-action versions, and name the artifact per workflow-run attempt. Deployment
-has bounded retries with delays because GitHub can briefly report an empty
-artifact list immediately after upload. Rerunning the failed **deploy** job is
-safe and reuses the existing artifact instead of uploading a duplicate. If all
-attempts fail, check GitHub Status before starting a fresh workflow run.
+The Pages artifact includes `.nojekyll`. Upload and deployment run in separate jobs, and deployment retries handle GitHub’s occasional delay before a new artifact appears in the artifact list.
 
-### Offline behaviour and updates
+### Offline updates
 
-The first online visit installs a service worker and precaches the app shell,
-dictionary, manifest, and icons. Offline reloads and gameplay then work. Cache
-version is `fivefold-v1.1.1`; increment it when releasing changed assets.
+The first online visit caches the app files, word list, manifest, and icons. When an update is available, the game waits for the player to press **Update** before reloading, so an unfinished board is not interrupted.
 
-Updates wait for the player's explicit **Update** action, then activate and
-reload without discarding saved games. If the browser blocks service workers,
-the online game still works, but offline reloads are unavailable.
+The current cache name is `fivefold-v1.1.3`. Change it in `public/sw.js` when releasing updated assets.
 
-## Testing and verification
+## Tests
 
-The release was checked with:
+The project has 80 Vitest tests and 14 Playwright scenarios per browser project. Browser tests cover gameplay, saved progress, sharing, Hard Mode, challenge links, mobile layout, dialogs, and offline play. Axe checks cover the main game and dialogs in the supported themes.
 
-- strict TypeScript typecheck and production Vite build;
-- 80 Vitest/Testing Library tests;
-- Playwright gameplay/persistence/sharing/Hard Mode/challenge isolation/offline
-  tests in desktop and mobile Chromium;
-- axe WCAG 2 A/AA, 2.1 A/AA, and 2.2 AA scans of the main game and dialogs in
-  light and dark themes;
-- layout checks at 1440×900, 1024×768, 768×1024, 390×844, 375×667, and 320×568.
+Exact results and viewport measurements are in [VERIFICATION.md](VERIFICATION.md).
 
-Automated checks do not replace a full manual assistive-technology audit. The
-smallest supported touch layout is 320px wide; browsers with very large text or
-extreme zoom may require scrolling. Exact test counts, responsive measurements, and deployment
-checks are recorded in [`VERIFICATION.md`](VERIFICATION.md).
+## Saved data
 
-## Save data and privacy
+Progress is stored in `localStorage`. Settings includes JSON export, validated import, and a confirmed reset. Clearing site data also clears progress.
 
-Progress stays in this browser's local storage. Settings includes JSON export
-and import with validation, plus a confirmed reset. Clearing site data removes
-progress. Challenge links contain no account identifier and no answer. There
-are no remote requests other than the same-origin app assets and dictionary.
+Only one Practice board and one Challenge board are kept at a time. Starting another replaces that board. Daily games are stored by date. History and recent-word lists are capped to keep storage small.
 
-## Limitations
-
-- One Practice board and one Challenge board are retained; starting another
-  replaces the previous board of that type. Daily history is retained by date.
-- History and recent-word lists are intentionally capped to keep storage small.
-- The Daily schedule currently ends in 2040 and then cycles; schedule versions
-  should be introduced before extending published dates.
-- Native sharing and installation vary by browser. Clipboard/download fallbacks
-  are provided, but browser permission policies cannot be overridden.
-- Service workers require HTTPS or localhost and may be unavailable in private
-  or embedded browsing contexts.
-- The curated dictionary is not exhaustive and will occasionally reject unusual
-  valid words. See the data licences for redistribution requirements.
+Challenge links contain the seed and rules, never the answer. There’s no server checking challenge results, and they don’t affect Daily or Practice statistics.
 
 ## Licence
 
-Application code: [MIT](LICENSE). Answer dataset: **CC BY-SA 4.0** with retained
-upstream notices. Fonts: SIL OFL 1.1. Full details are in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-No analytics, ads, tracking, accounts, or remote gameplay services are included.
+Application code is [MIT](LICENSE). The adapted answer data is **CC BY-SA 4.0**. Bundled fonts use the SIL Open Font License. Full details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

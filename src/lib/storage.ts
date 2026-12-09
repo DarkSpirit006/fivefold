@@ -67,24 +67,33 @@ function isDateKey(value: unknown): value is string {
 
 function sanitizeSettings(value: unknown): Settings {
   if (!isRecord(value)) return { ...DEFAULT_SETTINGS };
-  const theme = value.theme === 'light' || value.theme === 'dark' || value.theme === 'system' ? value.theme : DEFAULT_SETTINGS.theme;
+  const theme =
+    value.theme === 'light' || value.theme === 'dark' || value.theme === 'system'
+      ? value.theme
+      : DEFAULT_SETTINGS.theme;
   return {
     theme,
     colorblind: isBoolean(value.colorblind) ? value.colorblind : DEFAULT_SETTINGS.colorblind,
     reducedMotion: isBoolean(value.reducedMotion) ? value.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
     sound: isBoolean(value.sound) ? value.sound : DEFAULT_SETTINGS.sound,
-    volume: typeof value.volume === 'number' && Number.isFinite(value.volume) ? Math.min(1, Math.max(0, value.volume)) : DEFAULT_SETTINGS.volume,
+    volume:
+      typeof value.volume === 'number' && Number.isFinite(value.volume)
+        ? Math.min(1, Math.max(0, value.volume))
+        : DEFAULT_SETTINGS.volume,
     haptics: isBoolean(value.haptics) ? value.haptics : DEFAULT_SETTINGS.haptics,
     hardMode: isBoolean(value.hardMode) ? value.hardMode : DEFAULT_SETTINGS.hardMode,
-    allowNonWordGuesses: isBoolean(value.allowNonWordGuesses) ? value.allowNonWordGuesses : DEFAULT_SETTINGS.allowNonWordGuesses,
+    allowNonWordGuesses: isBoolean(value.allowNonWordGuesses)
+      ? value.allowNonWordGuesses
+      : DEFAULT_SETTINGS.allowNonWordGuesses,
   };
 }
 
 function sanitizeGuess(value: unknown, answer: string): Guess | null {
   if (!isRecord(value) || typeof value.word !== 'string' || !/^[A-Z]{5}$/.test(value.word)) return null;
   if (!Array.isArray(value.evaluation) || value.evaluation.length !== 5) return null;
-  if (!value.evaluation.every((state) => typeof state === 'string' && LETTER_STATES.has(state as LetterState))) return null;
-  // Recompute clues rather than trusting persisted colour data.
+  if (!value.evaluation.every((state) => typeof state === 'string' && LETTER_STATES.has(state as LetterState)))
+    return null;
+  // Recalculate clues in case the saved colours were corrupted.
   return { word: value.word, evaluation: evaluateGuess(answer, value.word) };
 }
 
@@ -118,7 +127,8 @@ export function sanitizeGame(value: unknown, expectedMode?: GameMode): Game | nu
     hardMode: value.hardMode,
     createdAt: value.createdAt,
   };
-  if (status !== 'playing') game.completedAt = isTimestamp(value.completedAt) ? value.completedAt : new Date().toISOString();
+  if (status !== 'playing')
+    game.completedAt = isTimestamp(value.completedAt) ? value.completedAt : new Date().toISOString();
   if (typeof value.date === 'string') game.date = value.date;
   if (typeof value.puzzleNumber === 'number') game.puzzleNumber = value.puzzleNumber;
   if (typeof value.seed === 'string') game.seed = value.seed;
@@ -128,9 +138,12 @@ export function sanitizeGame(value: unknown, expectedMode?: GameMode): Game | nu
 function sanitizeModeStats(value: unknown): ModeStats {
   const fallback = createEmptyStats().practice;
   if (!isRecord(value)) return fallback;
-  const distribution = Array.isArray(value.distribution) && value.distribution.length === 7 && value.distribution.every(isNonNegativeInteger)
-    ? [...value.distribution]
-    : [...fallback.distribution];
+  const distribution =
+    Array.isArray(value.distribution) &&
+    value.distribution.length === 7 &&
+    value.distribution.every(isNonNegativeInteger)
+      ? [...value.distribution]
+      : [...fallback.distribution];
   return {
     played: isNonNegativeInteger(value.played) ? value.played : 0,
     wins: isNonNegativeInteger(value.wins) ? value.wins : 0,
@@ -146,9 +159,7 @@ function sanitizeStats(value: unknown): PlayerStats {
   const dailyValue = isRecord(value.daily) ? value.daily : undefined;
   const daily = sanitizeModeStats(dailyValue);
   return {
-    daily: isDateKey(dailyValue?.lastDailyDate)
-      ? { ...daily, lastDailyDate: dailyValue.lastDailyDate }
-      : daily,
+    daily: isDateKey(dailyValue?.lastDailyDate) ? { ...daily, lastDailyDate: dailyValue.lastDailyDate } : daily,
     practice: sanitizeModeStats(value.practice),
   };
 }
@@ -214,7 +225,9 @@ export function validatePersistedData(value: unknown): PersistedData {
     challengeGame: sanitizeGame(value.challengeGame, 'challenge'),
     history: sanitizeHistory(value.history),
     recentWords: Array.isArray(value.recentWords)
-      ? value.recentWords.filter((word): word is string => typeof word === 'string' && /^[A-Z]{5}$/.test(word)).slice(-40)
+      ? value.recentWords
+          .filter((word): word is string => typeof word === 'string' && /^[A-Z]{5}$/.test(word))
+          .slice(-40)
       : [],
     achievements: sanitizeAchievements(value.achievements),
     tutorialSeen: isBoolean(value.tutorialSeen) ? value.tutorialSeen : false,
@@ -252,7 +265,11 @@ export function exportData(data: PersistedData): string {
 export function loadData(storage?: Storage): StorageLoadResult {
   try {
     const target = storage ?? globalThis.localStorage;
-    if (!target) return { data: createDefaultData(), warning: 'Storage is unavailable. You can play, but progress may not survive a refresh.' };
+    if (!target)
+      return {
+        data: createDefaultData(),
+        warning: 'Storage is unavailable. You can play, but progress may not survive a refresh.',
+      };
     const raw = target.getItem(STORAGE_KEY);
     if (!raw) return { data: createDefaultData(), warning: null };
     let parsed: unknown;
@@ -260,13 +277,23 @@ export function loadData(storage?: Storage): StorageLoadResult {
       parsed = JSON.parse(raw);
     } catch {
       const backupKey = `${STORAGE_KEY}:recovery:${Date.now()}`;
-      try { target.setItem(backupKey, raw); } catch { /* Best-effort backup. */ }
-      return { data: createDefaultData(), warning: 'Your saved data could not be read. A recovery copy was kept when possible.' };
+      try {
+        target.setItem(backupKey, raw);
+      } catch {
+        /* Storage may be full or blocked. */
+      }
+      return {
+        data: createDefaultData(),
+        warning: 'Your saved data could not be read. A recovery copy was kept when possible.',
+      };
     }
     if (isRecord(parsed) && parsed.version === 1) parsed = migrateVersionOne(parsed);
     return { data: validatePersistedData(parsed), warning: null };
   } catch {
-    return { data: createDefaultData(), warning: 'Storage is unavailable. You can play, but progress may not survive a refresh.' };
+    return {
+      data: createDefaultData(),
+      warning: 'Storage is unavailable. You can play, but progress may not survive a refresh.',
+    };
   }
 }
 

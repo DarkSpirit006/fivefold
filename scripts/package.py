@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a reproducible source ZIP containing only project files."""
+"""Build the source ZIP without dependencies or generated files."""
 from __future__ import annotations
 
 import hashlib

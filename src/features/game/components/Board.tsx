@@ -38,9 +38,14 @@ export const Board = memo(function Board({ game, draft, revealingRow, invalidNon
           'board-row',
           winningRow === rowIndex && !isRevealing ? 'is-winning' : '',
           isCurrent && invalidNonce > 0 ? 'is-invalid' : '',
-        ].filter(Boolean).join(' ');
+        ]
+          .filter(Boolean)
+          .join(' ');
         const rowLabel = guess
-          ? `Guess ${rowIndex + 1}: ${guess.word.split('').map((letter, index) => `${letter}, ${stateDescriptions[guess.evaluation[index]!]}`).join('; ')}.`
+          ? `Guess ${rowIndex + 1}: ${guess.word
+              .split('')
+              .map((letter, index) => `${letter}, ${stateDescriptions[guess.evaluation[index]!]}`)
+              .join('; ')}.`
           : isCurrent
             ? `Current guess: ${draft.length} of 5 letters entered.`
             : `Guess ${rowIndex + 1}: empty.`;
@@ -67,7 +72,11 @@ export const Board = memo(function Board({ game, draft, revealingRow, invalidNon
                   key={columnIndex}
                   style={{ '--tile-index': columnIndex } as React.CSSProperties}
                 >
-                  {letter && <span className="tile-letter" key={`${letter}-${columnIndex}`}>{letter}</span>}
+                  {letter && (
+                    <span className="tile-letter" key={`${letter}-${columnIndex}`}>
+                      {letter}
+                    </span>
+                  )}
                   {showState && state && <TileMark state={state} />}
                 </div>
               );

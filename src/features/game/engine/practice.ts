@@ -14,7 +14,7 @@ export function selectPracticeWord(
   if (eligible.length === 0) eligible = [...answers];
   if (eligible.length === 0) throw new Error('The answer dictionary is empty.');
 
-  // Sorting makes selection independent of dictionary file ordering.
+  // Keep the result stable if the JSON file is reordered.
   eligible.sort((a, b) => a.localeCompare(b, 'en'));
   const random = mulberry32(hashString(`fivefold:practice:${seed}`));
   return eligible[Math.floor(random() * eligible.length)]!.toUpperCase();

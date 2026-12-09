@@ -6,7 +6,10 @@ import { makeGuess } from '../src/features/game/engine/evaluate';
 import { validateHardMode } from '../src/features/game/engine/hardMode';
 import type { Game } from '../src/features/game/engine/types';
 
-const acceptedWords = readFileSync(resolve(process.cwd(), 'public/words/accepted.txt'), 'utf8').trim().split(/\r?\n/).map((word) => word.toUpperCase());
+const acceptedWords = readFileSync(resolve(process.cwd(), 'public/words/accepted.txt'), 'utf8')
+  .trim()
+  .split(/\r?\n/)
+  .map((word) => word.toUpperCase());
 const schedule = JSON.parse(readFileSync(resolve(process.cwd(), 'src/data/daily-schedule.json'), 'utf8')) as {
   puzzleEpoch: string;
   words: string[];
@@ -17,7 +20,9 @@ function todayKey(): string {
 }
 
 function dailyAnswer(): string {
-  const offset = Math.round((Date.parse(`${todayKey()}T00:00:00.000Z`) - Date.parse(`${schedule.puzzleEpoch}T00:00:00.000Z`)) / 86_400_000);
+  const offset = Math.round(
+    (Date.parse(`${todayKey()}T00:00:00.000Z`) - Date.parse(`${schedule.puzzleEpoch}T00:00:00.000Z`)) / 86_400_000,
+  );
   const index = ((offset % schedule.words.length) + schedule.words.length) % schedule.words.length;
   return schedule.words[index]!.toUpperCase();
 }
@@ -51,15 +56,20 @@ async function savedGame(page: Page, key: 'practiceGame' | 'challengeGame'): Pro
   return page.evaluate((storageKey) => JSON.parse(localStorage.getItem('fivefold:v1')!)[storageKey], key);
 }
 
-test('daily gameplay validates words, persists progress, completes, and shares without spoilers', async ({ page, context }) => {
+test('daily gameplay validates words, persists progress, completes, and shares without spoilers', async ({
+  page,
+  context,
+}) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
   await openGame(page);
   await expect(page.getByTestId(/^tile-/)).toHaveCount(30);
 
   await submitWord(page, 'ZZZZZ');
-  await expect(page.locator('.toast').getByText('That word is not in our dictionary.')).toBeVisible();
+  await expect(page.locator('.toast').getByText('That word isn’t in Fivefold’s list.')).toBeVisible();
   await expect(page.locator('.game-status').getByText('6 attempts remaining', { exact: true })).toBeVisible();
   for (let index = 0; index < 5; index += 1) await page.keyboard.press('Backspace');
 
@@ -79,21 +89,23 @@ test('daily gameplay validates words, persists progress, completes, and shares w
   await expect(dialog).toBeVisible({ timeout: 5000 });
   await expect(dialog.getByText(answer, { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Share result' }).click();
-  await expect(page.getByText(/copied to your clipboard|Result shared/)).toBeVisible();
+  await expect(page.getByText(/Result copied|Result shared/)).toBeVisible();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   expect(clipboard).toContain('FIVEFOLD');
   expect(clipboard).toContain('Daily Challenge #');
   expect(clipboard).not.toContain(answer);
   expect(clipboard).not.toContain(firstGuess);
 
-  // Exercise the selection-based clipboard fallback when both modern paths
-  // are unavailable or rejected.
+  // Check the fallback when clipboard and native sharing are blocked.
   await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error('blocked')) },
+    });
     document.execCommand = () => true;
   });
   await dialog.getByRole('button', { name: 'Share result' }).click();
-  await expect(page.getByText('Spoiler-free result copied to your clipboard.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Result copied. No spoilers included.', { exact: true })).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByRole('button', { name: 'Statistics' }).click();
@@ -137,7 +149,10 @@ test('switching modes during a reveal cancels stale updates', async ({ page }) =
   expect((await savedGame(page, 'practiceGame')).guesses).toHaveLength(0);
 });
 
-test('practice Hard Mode rejects invalid clues and seeded challenges keep independent progress', async ({ page, browser }) => {
+test('practice Hard Mode rejects invalid clues and seeded challenges keep independent progress', async ({
+  page,
+  browser,
+}) => {
   await openGame(page);
   await page.getByRole('button', { name: 'Practice', exact: true }).click();
   await expect(page.locator('.game-status').getByText('6 attempts remaining', { exact: true })).toBeVisible();
@@ -150,16 +165,18 @@ test('practice Hard Mode rejects invalid clues and seeded challenges keep indepe
   await expect(page.locator('.hard-badge')).toContainText('Hard Mode');
 
   const practice = await savedGame(page, 'practiceGame');
-  // Pick a first guess that reveals at least one reusable clue, then find a
-  // real dictionary word that violates it. This keeps the audit deterministic
-  // regardless of which Practice word was selected.
-  const firstGuess = acceptedWords.find((word) => word !== practice.answer
-    && makeGuess(practice.answer, word).evaluation.some((state) => state !== 'absent'))!;
+  // Pick a clue-producing guess, then a dictionary word that breaks Hard Mode.
+  const firstGuess = acceptedWords.find(
+    (word) =>
+      word !== practice.answer && makeGuess(practice.answer, word).evaluation.some((state) => state !== 'absent'),
+  )!;
   await submitWord(page, firstGuess);
   await expect(page.locator('.game-status').getByText('5 attempts remaining', { exact: true })).toBeVisible();
   const withClues = await savedGame(page, 'practiceGame');
   expect(withClues.guesses[0]!.evaluation.some((state) => state !== 'absent')).toBe(true);
-  const invalidHardWord = acceptedWords.find((word) => word !== practice.answer && validateHardMode(word, withClues.guesses));
+  const invalidHardWord = acceptedWords.find(
+    (word) => word !== practice.answer && validateHardMode(word, withClues.guesses),
+  );
   expect(invalidHardWord).toBeTruthy();
   await submitWord(page, invalidHardWord!);
   await expect(page.locator('.toast').getByText(/Hard Mode:/)).toBeVisible();
@@ -207,14 +224,18 @@ test('a practice loss reveals the answer and immediately starts a fresh word', a
   for (let index = 0; index < wrongWords.length; index += 1) {
     await submitWord(page, wrongWords[index]!);
     if (index < wrongWords.length - 1) {
-      await expect(page.locator('.game-status').getByText(`${5 - index} ${5 - index === 1 ? 'attempt' : 'attempts'} remaining`, { exact: true })).toBeVisible();
+      await expect(
+        page
+          .locator('.game-status')
+          .getByText(`${5 - index} ${5 - index === 1 ? 'attempt' : 'attempts'} remaining`, { exact: true }),
+      ).toBeVisible();
     }
   }
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 5000 });
   await expect(dialog.getByText('Not solved')).toBeVisible();
   await expect(dialog.getByText(practice.answer, { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('group', { name: 'Practice record' })).toBeVisible();
+  await expect(dialog.getByRole('group', { name: 'Practice stats' })).toBeVisible();
   await dialog.getByRole('button', { name: 'New practice' }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('.game-status').getByText('6 attempts remaining', { exact: true })).toBeVisible();
@@ -250,8 +271,7 @@ test('create another opens a fresh seed draft and each new challenge starts clea
   expect(fresh.guesses).toHaveLength(0);
   expect(fresh.id).not.toBe(original.id);
 
-  // Even when the current rules match, starting a previously played seed must
-  // not silently restore guesses that the player cannot see in the new draft.
+  // Reusing a played seed should still start from an empty board.
   await page.getByRole('button', { name: 'Create another challenge' }).click();
   await page.getByLabel('Challenge seed').fill(original.seed!);
   await page.getByRole('button', { name: 'Start challenge' }).click();
@@ -320,7 +340,9 @@ test('import and reset clear a typed draft from the previous game', async ({ pag
   await page.getByRole('button', { name: 'Settings' }).click();
   const data = await page.evaluate(() => JSON.parse(localStorage.getItem('fivefold:v1')!));
   data.tutorialSeen = true;
-  await page.getByLabel('Import Fivefold save file').setInputFiles({ name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+  await page
+    .getByLabel('Import Fivefold save file')
+    .setInputFiles({ name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
   await page.getByRole('button', { name: 'Import backup' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(page.getByTestId('tile-0-0')).toHaveText('');
@@ -333,7 +355,9 @@ test('import and reset clear a typed draft from the previous game', async ({ pag
   await expect(page.getByTestId('tile-0-0')).toHaveText('');
 });
 
-test('small phones fit the board and keyboard, support touch, and keep dialogs keyboard-accessible', async ({ page }) => {
+test('small phones fit the board and keyboard, support touch, and keep dialogs keyboard-accessible', async ({
+  page,
+}) => {
   test.skip(test.info().project.name !== 'mobile-chromium', 'Small-screen audit runs in the mobile project.');
   await page.setViewportSize({ width: 375, height: 667 });
   await openGame(page);
@@ -370,7 +394,9 @@ test('small phones fit the board and keyboard, support touch, and keep dialogs k
 
 test('production service worker supports offline reload and offline gameplay', async ({ page, context }) => {
   await openGame(page);
-  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
   await page.reload({ waitUntil: 'networkidle' });
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await expect(page.locator('.game-status').getByText('6 attempts remaining', { exact: true })).toBeVisible();

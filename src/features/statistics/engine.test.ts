@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyStats, getAchievementProgress, getWinPercentage, recordGameResult, unlockAchievements } from './engine';
+import {
+  createEmptyStats,
+  getAchievementProgress,
+  getWinPercentage,
+  recordGameResult,
+  unlockAchievements,
+} from './engine';
 import type { Game } from '../game/engine/types';
 
 function completedGame(overrides: Partial<Game> = {}): Game {
@@ -37,15 +43,28 @@ describe('statistics', () => {
 
   it('continues a streak only when the previous UTC day was won', () => {
     const first = recordGameResult(createEmptyStats(), completedGame(), '2026-12-05');
-    const continued = recordGameResult(first, completedGame({ id: 'daily-2026-12-06', date: '2026-12-06' }), '2026-12-06');
+    const continued = recordGameResult(
+      first,
+      completedGame({ id: 'daily-2026-12-06', date: '2026-12-06' }),
+      '2026-12-06',
+    );
     expect(continued.daily.currentStreak).toBe(2);
-    const afterMiss = recordGameResult(first, completedGame({ id: 'daily-2026-12-07', date: '2026-12-07' }), '2026-12-07');
+    const afterMiss = recordGameResult(
+      first,
+      completedGame({ id: 'daily-2026-12-07', date: '2026-12-07' }),
+      '2026-12-07',
+    );
     expect(afterMiss.daily.currentStreak).toBe(1);
   });
 
   it('resets the daily streak on a loss', () => {
     const first = recordGameResult(createEmptyStats(), completedGame(), '2026-12-05');
-    const lost = completedGame({ id: 'daily-2026-12-06', date: '2026-12-06', status: 'lost', guesses: Array(6).fill({ word: 'CRANE', evaluation: ['absent', 'absent', 'absent', 'absent', 'absent'] }) });
+    const lost = completedGame({
+      id: 'daily-2026-12-06',
+      date: '2026-12-06',
+      status: 'lost',
+      guesses: Array(6).fill({ word: 'CRANE', evaluation: ['absent', 'absent', 'absent', 'absent', 'absent'] }),
+    });
     const stats = recordGameResult(first, lost, '2026-12-06');
     expect(stats.daily.currentStreak).toBe(0);
     expect(stats.daily.maxStreak).toBe(1);

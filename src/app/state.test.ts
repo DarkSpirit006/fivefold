@@ -16,7 +16,12 @@ describe('app reducer', () => {
     const state = freshAppData();
     const date = Object.keys(state.dailyGames)[0]!;
     const game = state.dailyGames[date]!;
-    const completed = { ...game, guesses: [makeGuess(game.answer, game.answer)], status: 'won' as const, completedAt: new Date().toISOString() };
+    const completed = {
+      ...game,
+      guesses: [makeGuess(game.answer, game.answer)],
+      status: 'won' as const,
+      completedAt: new Date().toISOString(),
+    };
     const once = appReducer(state, { type: 'COMMIT_GUESS', game: completed });
     expect(once.stats.daily.played).toBe(1);
     expect(once.history).toHaveLength(1);

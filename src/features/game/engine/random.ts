@@ -7,7 +7,7 @@ export function hashString(input: string): number {
   return hash >>> 0;
 }
 
-/** Small deterministic PRNG for reproducible practice/challenge selection. */
+/** Small seeded random generator for Practice and challenge selection. */
 export function mulberry32(seed: number): () => number {
   let value = seed >>> 0;
   return () => {

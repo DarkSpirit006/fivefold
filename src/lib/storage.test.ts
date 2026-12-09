@@ -1,16 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultData, clearData, exportData, loadData, parseImportedData, saveData, STORAGE_KEY, validatePersistedData } from './storage';
+import {
+  createDefaultData,
+  clearData,
+  exportData,
+  loadData,
+  parseImportedData,
+  saveData,
+  STORAGE_KEY,
+  validatePersistedData,
+} from './storage';
 import { createDailyGame, createPracticeGame } from '../app/gameFactory';
 import { makeGuess } from '../features/game/engine/evaluate';
 
 class MemoryStorage implements Storage {
   private values = new Map<string, string>();
-  get length() { return this.values.size; }
-  clear() { this.values.clear(); }
-  getItem(key: string) { return this.values.get(key) ?? null; }
-  key(index: number) { return [...this.values.keys()][index] ?? null; }
-  removeItem(key: string) { this.values.delete(key); }
-  setItem(key: string, value: string) { this.values.set(key, value); }
+  get length() {
+    return this.values.size;
+  }
+  clear() {
+    this.values.clear();
+  }
+  getItem(key: string) {
+    return this.values.get(key) ?? null;
+  }
+  key(index: number) {
+    return [...this.values.keys()][index] ?? null;
+  }
+  removeItem(key: string) {
+    this.values.delete(key);
+  }
+  setItem(key: string, value: string) {
+    this.values.set(key, value);
+  }
 }
 
 function sampleData() {
@@ -42,7 +63,9 @@ describe('local storage', () => {
     const loaded = loadData(storage);
     expect(loaded.warning).toContain('could not be read');
     expect(loaded.data.tutorialSeen).toBe(false);
-    expect([...Array(storage.length)].map((_, index) => storage.key(index))).toContainEqual(expect.stringContaining(':recovery:'));
+    expect([...Array(storage.length)].map((_, index) => storage.key(index))).toContainEqual(
+      expect.stringContaining(':recovery:'),
+    );
   });
 
   it('defaults non-word guesses off for older saves and persists the preference', () => {
@@ -59,7 +82,10 @@ describe('local storage', () => {
   it('migrates a version-one daily game', () => {
     const storage = new MemoryStorage();
     const daily = createDailyGame('2026-12-06');
-    storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, dailyGame: daily, settings: { theme: 'dark' }, tutorialSeen: true }));
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ version: 1, dailyGame: daily, settings: { theme: 'dark' }, tutorialSeen: true }),
+    );
     const loaded = loadData(storage);
     expect(loaded.data.version).toBe(2);
     expect(loaded.data.dailyGames['2026-12-06']?.answer).toBe(daily.answer);
@@ -69,11 +95,19 @@ describe('local storage', () => {
   it('keeps saved answers even if a future answer list changes', () => {
     const data = sampleData();
     data.dailyGames['2026-12-06']!.answer = 'ZZZZZ';
-    data.history = [{
-      id: 'daily-2026-12-06:old', mode: 'daily', date: '2026-12-06',
-      playedAt: '2026-12-06T10:00:00.000Z', won: true, attempts: 2,
-      hardMode: false, answer: 'ZZZZZ', puzzleNumber: 706,
-    }];
+    data.history = [
+      {
+        id: 'daily-2026-12-06:old',
+        mode: 'daily',
+        date: '2026-12-06',
+        playedAt: '2026-12-06T10:00:00.000Z',
+        won: true,
+        attempts: 2,
+        hardMode: false,
+        answer: 'ZZZZZ',
+        puzzleNumber: 706,
+      },
+    ];
     const validated = validatePersistedData(data);
     expect(validated.dailyGames['2026-12-06']?.answer).toBe('ZZZZZ');
     expect(validated.history[0]?.answer).toBe('ZZZZZ');
@@ -84,7 +118,9 @@ describe('local storage', () => {
     const daily = data.dailyGames['2026-12-06']!;
     daily.guesses = [{ word: 'ALLEY', evaluation: ['correct', 'correct', 'correct', 'correct', 'correct'] }];
     const validated = validatePersistedData(data);
-    expect(validated.dailyGames['2026-12-06']?.guesses[0]?.evaluation).toEqual(makeGuess(daily.answer, 'ALLEY').evaluation);
+    expect(validated.dailyGames['2026-12-06']?.guesses[0]?.evaluation).toEqual(
+      makeGuess(daily.answer, 'ALLEY').evaluation,
+    );
   });
 
   it('rejects unsupported versions and malformed imports', () => {
@@ -105,7 +141,9 @@ describe('local storage', () => {
 
   it('survives a storage quota error without throwing', () => {
     const storage = new MemoryStorage();
-    storage.setItem = () => { throw new DOMException('Quota exceeded', 'QuotaExceededError'); };
+    storage.setItem = () => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    };
     expect(saveData(sampleData(), storage)).toBe(false);
   });
 });

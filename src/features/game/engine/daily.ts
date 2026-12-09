@@ -30,15 +30,8 @@ export function getPuzzleNumber(dateKey: string): number {
   return daysBetweenUtc(DAILY_EPOCH, dateKey) + 1;
 }
 
-/**
- * Select from the frozen, versioned schedule. The answer dictionary is not
- * consulted here, so regenerating vocabulary cannot change an existing puzzle.
- * Dates beyond the published range cycle the immutable schedule deterministically.
- */
-export function selectDailyWord(
-  dateKey: string,
-  schedule: DailySchedule = DAILY_SCHEDULE,
-): string {
+/** Use the committed schedule so word-list changes don’t alter old puzzles. */
+export function selectDailyWord(dateKey: string, schedule: DailySchedule = DAILY_SCHEDULE): string {
   const offset = daysBetweenUtc(schedule.puzzleEpoch, dateKey);
   const index = ((offset % schedule.words.length) + schedule.words.length) % schedule.words.length;
   return schedule.words[index]!.toUpperCase();

@@ -7,7 +7,15 @@ describe('Keyboard', () => {
     const onLetter = vi.fn();
     const onBackspace = vi.fn();
     const onSubmit = vi.fn();
-    render(<Keyboard keyboard={{ A: 'correct', B: 'absent', C: 'present' }} disabled={false} onLetter={onLetter} onBackspace={onBackspace} onSubmit={onSubmit} />);
+    render(
+      <Keyboard
+        keyboard={{ A: 'correct', B: 'absent', C: 'present' }}
+        disabled={false}
+        onLetter={onLetter}
+        onBackspace={onBackspace}
+        onSubmit={onSubmit}
+      />,
+    );
     expect(screen.getAllByRole('button')).toHaveLength(28);
     fireEvent.click(screen.getByRole('button', { name: 'A, correct' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete last letter' }));

@@ -2,10 +2,7 @@ import type { Guess, KeyboardState, LetterState } from './types';
 
 const priority: Record<LetterState, number> = { absent: 1, present: 2, correct: 3 };
 
-export function getLetterState(
-  previous: LetterState | undefined,
-  next: LetterState,
-): LetterState {
+export function getLetterState(previous: LetterState | undefined, next: LetterState): LetterState {
   if (!previous) return next;
   return priority[next] >= priority[previous] ? next : previous;
 }

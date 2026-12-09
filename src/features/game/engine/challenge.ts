@@ -24,8 +24,7 @@ export function normalizeSeed(seed: string): string | null {
 const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 export function encodeChallenge(settings: ChallengeSettings): string {
-  // Settings contain ASCII JSON only (the seed alphabet is validated), so this
-  // small encoder keeps the engine independent of browser base64 globals.
+  // Keep this engine independent of browser base64 helpers.
   const json = JSON.stringify(settings);
   let output = '';
   for (let index = 0; index < json.length; index += 3) {

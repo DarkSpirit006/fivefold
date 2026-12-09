@@ -82,9 +82,9 @@ export function recordGameResult(stats: PlayerStats, game: Game, dateKey: string
   if (game.status === 'playing' || game.mode === 'challenge') return stats;
   if (game.mode === 'daily') {
     const won = game.status === 'won';
-    // Completing an archived board after a newer daily result must not move
-    // lastDailyDate backwards, count twice, or extend the current streak.
-    const alreadyRecorded = stats.daily.lastDailyDate !== undefined && daysBetweenUtc(stats.daily.lastDailyDate, dateKey) <= 0;
+    // Old boards shouldn’t change the current streak or count twice.
+    const alreadyRecorded =
+      stats.daily.lastDailyDate !== undefined && daysBetweenUtc(stats.daily.lastDailyDate, dateKey) <= 0;
     if (alreadyRecorded) return stats;
     const continues = stats.daily.lastDailyDate === addUtcDays(dateKey, -1);
     const currentStreak = won ? (continues ? stats.daily.currentStreak + 1 : 1) : 0;
@@ -113,15 +113,25 @@ export function getWinPercentage(wins: number, played: number): number {
 export function getAchievementProgress(id: AchievementId, stats: PlayerStats): number {
   const totalWins = stats.daily.wins + stats.practice.wins;
   const totalHardWins = stats.daily.hardWins + stats.practice.hardWins;
-  const quickWins = [1, 2, 3].reduce((sum, attempts) => sum + (stats.daily.distribution[attempts] ?? 0) + (stats.practice.distribution[attempts] ?? 0), 0);
+  const quickWins = [1, 2, 3].reduce(
+    (sum, attempts) => sum + (stats.daily.distribution[attempts] ?? 0) + (stats.practice.distribution[attempts] ?? 0),
+    0,
+  );
   switch (id) {
-    case 'first-win': return Math.min(1, totalWins);
-    case 'perfect-start': return Math.min(1, (stats.daily.distribution[1] ?? 0) + (stats.practice.distribution[1] ?? 0));
-    case 'sharp-mind': return Math.min(5, quickWins);
-    case 'consistent': return Math.min(3, stats.daily.maxStreak);
-    case 'dedicated': return Math.min(10, stats.daily.played);
-    case 'word-master': return Math.min(25, totalWins);
-    case 'hard-thinker': return Math.min(5, totalHardWins);
+    case 'first-win':
+      return Math.min(1, totalWins);
+    case 'perfect-start':
+      return Math.min(1, (stats.daily.distribution[1] ?? 0) + (stats.practice.distribution[1] ?? 0));
+    case 'sharp-mind':
+      return Math.min(5, quickWins);
+    case 'consistent':
+      return Math.min(3, stats.daily.maxStreak);
+    case 'dedicated':
+      return Math.min(10, stats.daily.played);
+    case 'word-master':
+      return Math.min(25, totalWins);
+    case 'hard-thinker':
+      return Math.min(5, totalHardWins);
   }
 }
 

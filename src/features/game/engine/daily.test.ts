@@ -30,7 +30,9 @@ describe('daily challenge', () => {
 
   it('uses a versioned fixed schedule rather than the current dictionary', () => {
     const alternate = { ...DAILY_SCHEDULE, words: [...DAILY_SCHEDULE.words].reverse() };
-    expect(selectDailyWord('2026-12-06', DAILY_SCHEDULE)).toBe(DAILY_SCHEDULE.words[daysBetweenUtc(DAILY_SCHEDULE.puzzleEpoch, '2026-12-06')]!.toUpperCase());
+    expect(selectDailyWord('2026-12-06', DAILY_SCHEDULE)).toBe(
+      DAILY_SCHEDULE.words[daysBetweenUtc(DAILY_SCHEDULE.puzzleEpoch, '2026-12-06')]!.toUpperCase(),
+    );
     expect(selectDailyWord('2026-12-06', alternate)).not.toBe(selectDailyWord('2026-12-06', DAILY_SCHEDULE));
     expect(DAILY_SCHEDULE.version).toBe('v1');
   });

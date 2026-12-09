@@ -61,7 +61,7 @@ export function useServiceWorker(): ServiceWorkerState {
         await navigator.serviceWorker.ready;
         if (!cancelled) setOfflineReady(true);
       } catch {
-        // The game remains fully playable online if registration is blocked.
+        // Online play still works if service workers are blocked.
       }
     };
     void register();

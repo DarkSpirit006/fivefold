@@ -36,10 +36,7 @@ export function deriveHardModeConstraints(guesses: readonly Guess[]): Constraint
   return { correct, minimumCounts };
 }
 
-export function validateHardMode(
-  guess: string,
-  previousGuesses: readonly Guess[],
-): HardModeViolation | null {
+export function validateHardMode(guess: string, previousGuesses: readonly Guess[]): HardModeViolation | null {
   const normalized = guess.toUpperCase();
   const { correct, minimumCounts } = deriveHardModeConstraints(previousGuesses);
 

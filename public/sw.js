@@ -1,5 +1,5 @@
-/* Fivefold service worker. Bump CACHE_VERSION for shell/data updates. */
-const CACHE_VERSION = 'fivefold-v1.1.2';
+/* Fivefold service worker. Change this when the app files change. */
+const CACHE_VERSION = 'fivefold-v1.1.3';
 const BASE = new URL('./', self.location.href);
 const BASE_PATH = BASE.pathname;
 const SHELL_URL = BASE.href;
@@ -18,7 +18,8 @@ const PRECACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION)
+    caches
+      .open(CACHE_VERSION)
       .then((cache) => cache.addAll(PRECACHE))
       .then(() => {
         // First installation can activate immediately. Updates wait for the
@@ -30,8 +31,13 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('fivefold-') && key !== CACHE_VERSION).map((key) => caches.delete(key))))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((key) => key.startsWith('fivefold-') && key !== CACHE_VERSION).map((key) => caches.delete(key)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -48,40 +54,46 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('/sw.js')) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_VERSION);
-      try {
-        const response = await fetch(request);
-        if (response.ok) {
-          await cache.put(SHELL_URL, response.clone());
-          await cache.put(INDEX_URL, response.clone());
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_VERSION);
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            await cache.put(SHELL_URL, response.clone());
+            await cache.put(INDEX_URL, response.clone());
+          }
+          return response;
+        } catch {
+          return (await cache.match(SHELL_URL)) || (await cache.match(INDEX_URL)) || Response.error();
         }
-        return response;
-      } catch {
-        return (await cache.match(SHELL_URL)) || (await cache.match(INDEX_URL)) || Response.error();
-      }
-    })());
+      })(),
+    );
     return;
   }
 
   if (url.pathname.startsWith(`${BASE_PATH}words/`)) {
-    event.respondWith((async () => {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_VERSION);
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      })(),
+    );
+    return;
+  }
+
+  event.respondWith(
+    (async () => {
       const cache = await caches.open(CACHE_VERSION);
       const cached = await cache.match(request);
       if (cached) return cached;
       const response = await fetch(request);
       if (response.ok) await cache.put(request, response.clone());
       return response;
-    })());
-    return;
-  }
-
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_VERSION);
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone());
-    return response;
-  })());
+    })(),
+  );
 });

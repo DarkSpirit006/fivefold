@@ -31,8 +31,8 @@ describe('word validation', () => {
     expect(validateWord('ZZ11Z', accepted, true)).toEqual({ valid: false, reason: 'characters' });
   });
 
-  it('provides friendly messages', () => {
-    expect(validationMessage({ valid: false, reason: 'dictionary' })).toContain('dictionary');
+  it('explains rejected words', () => {
+    expect(validationMessage({ valid: false, reason: 'dictionary' })).toBe('That word isn’t in Fivefold’s list.');
     expect(validationMessage({ valid: true })).toBe('');
   });
 });

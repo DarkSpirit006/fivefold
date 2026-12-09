@@ -12,11 +12,12 @@ export interface ShareContent {
 }
 
 export function buildShareText(game: Game): string {
-  const heading = game.mode === 'daily'
-    ? `Daily Challenge #${game.puzzleNumber ?? '—'}`
-    : game.mode === 'practice'
-      ? 'Practice Puzzle'
-      : 'Seeded Challenge';
+  const heading =
+    game.mode === 'daily'
+      ? `Daily Challenge #${game.puzzleNumber ?? '—'}`
+      : game.mode === 'practice'
+        ? 'Practice Puzzle'
+        : 'Friend Challenge';
   const score = game.status === 'won' ? `Solved in ${game.guesses.length}/6` : `${game.guesses.length}/6`;
   const hard = game.hardMode ? ' · Hard Mode' : '';
   const grid = game.guesses.map((guess) => guess.evaluation.map((state) => squares[state]).join('')).join('\n');
