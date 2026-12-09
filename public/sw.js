@@ -1,5 +1,5 @@
 /* Fivefold service worker. Change this when the app files change. */
-const CACHE_VERSION = 'fivefold-v1.1.3';
+const CACHE_VERSION = 'fivefold-v1.1.4';
 const BASE = new URL('./', self.location.href);
 const BASE_PATH = BASE.pathname;
 const SHELL_URL = BASE.href;

@@ -1,16 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, CalendarDays, CircleAlert, Infinity as InfinityIcon, Link2, RefreshCw, WifiOff } from 'lucide-react';
-import { Header } from '../components/Header';
-import { Modal } from '../components/Modal';
 import { Toast } from '../components/Toast';
-import { Board } from '../features/game/components/Board';
-import { Keyboard } from '../features/game/components/Keyboard';
-import { GameSideNote } from '../features/game/GameSideNote';
-import { ResultContent } from '../features/game/ResultContent';
-import { HelpContent } from '../features/help/HelpContent';
-import { SettingsContent } from '../features/settings/SettingsContent';
-import { StatsContent } from '../features/statistics/StatsContent';
-import { ChallengeContent } from '../features/challenges/ChallengeContent';
 import { createDailyGame, createChallengeGame, createPracticeGame } from './gameFactory';
 import { freshAppData } from './state';
 import { usePersistentApp } from '../hooks/usePersistentApp';
@@ -27,23 +16,15 @@ import { evaluateGuess, getGameStatus, getRemainingAttempts, makeGuess } from '.
 import { getKeyboardUpdates } from '../features/game/engine/keyboard';
 import { validateHardMode } from '../features/game/engine/hardMode';
 import { validateWord, validationMessage } from '../features/game/engine/validation';
-import { formatShortDate, getUtcDateKey } from '../features/game/engine/daily';
+import { getUtcDateKey } from '../features/game/engine/daily';
 import { CHALLENGE_PARAM, decodeChallenge, encodeChallenge } from '../features/game/engine/challenge';
 import { createRandomSeed } from '../features/game/engine/random';
 import type { ChallengeSettings } from '../features/game/engine/challenge';
 import type { Game, GameMode } from '../features/game/engine/types';
 import { buildShareContent } from '../features/sharing/engine';
-
-type ModalKind =
-  | 'help'
-  | 'stats'
-  | 'settings'
-  | 'result'
-  | 'challenge'
-  | 'confirm-practice'
-  | 'confirm-reset'
-  | 'confirm-import'
-  | null;
+import { GameScreen } from './GameScreen';
+import { AppDialog } from './AppDialog';
+import type { ModalKind } from './AppDialog';
 
 interface InitialRoute {
   mode: GameMode;
@@ -553,347 +534,75 @@ export default function App() {
   const attemptsRemaining = getRemainingAttempts(currentGame.guesses);
   const reviewingPastDaily = mode === 'daily' && dailyDate !== clock.dateKey;
 
-  const modalCopy = {
-    help: { title: 'How to play', subtitle: 'Guess the five-letter word in six tries.' },
-    stats: { title: 'Your stats', subtitle: 'Daily and Practice results.' },
-    settings: { title: 'Settings', subtitle: 'Game settings and saved progress.' },
-    result: {
-      title: currentGame.status === 'won' ? 'Puzzle complete' : 'The word is revealed',
-      subtitle:
-        currentGame.mode === 'daily'
-          ? `Daily Challenge #${currentGame.puzzleNumber}`
-          : currentGame.mode === 'practice'
-            ? 'Practice puzzle'
-            : 'Friend challenge',
-    },
-    challenge: { title: 'Challenge a friend', subtitle: 'Send a friend the same five-letter puzzle.' },
-    'confirm-practice': { title: 'Start a new word?', subtitle: 'Your current practice board will be replaced.' },
-    'confirm-reset': { title: 'Reset everything?', subtitle: 'This cannot be undone.' },
-    'confirm-import': { title: 'Replace your saved data?', subtitle: 'Importing a backup replaces current progress.' },
-  } as const;
-
   return (
-    <div className="app-shell">
-      <a className="skip-link" href="#game">
-        Skip to game
-      </a>
-      <Header
+    <>
+      <GameScreen
+        mode={mode}
+        game={currentGame}
+        dailyDate={dailyDate}
+        countdown={clock.countdown}
+        reviewingPastDaily={reviewingPastDaily}
+        stats={state.stats}
+        serviceWorker={serviceWorker}
+        gameRegionRef={gameRegionRef}
+        draft={draft}
+        revealingRow={revealingRow}
+        invalidNonce={invalidNonce}
+        revealedThrough={revealedThrough}
+        keyboard={keyboard}
+        inputLocked={inputLocked}
+        dictionaryRequired={dictionaryRequired}
+        dictionaryError={dictionaryError}
+        dictionaryReady={acceptedWords !== null}
+        attemptsRemaining={attemptsRemaining}
+        liveMessage={liveMessage}
+        storageWarning={storageWarning}
+        onModeChange={changeMode}
+        onNewPractice={requestNewPractice}
+        onCreateChallenge={() => changeMode('challenge')}
+        onCopyChallengeLink={() => void copyChallengeLink()}
+        onStartPractice={startPractice}
+        onRetryDictionary={() => void loadDictionary()}
+        onShowResult={() => {
+          resultShownFor.current = '';
+          openModal('result');
+        }}
+        onLetter={handleLetter}
+        onBackspace={handleBackspace}
+        onSubmit={handleSubmit}
         onStats={() => openModal('stats')}
         onHelp={() => openModal('help')}
         onSettings={() => openModal('settings')}
         onHome={goHome}
       />
-
-      <div className="notice-stack" aria-live="polite">
-        {storageWarning && (
-          <div className="notice">
-            <span className="notice-copy">
-              <CircleAlert aria-hidden="true" />
-              {storageWarning}
-            </span>
-          </div>
-        )}
-        {!serviceWorker.online && (
-          <div className="notice">
-            <span className="notice-copy">
-              <WifiOff aria-hidden="true" />
-              You’re offline.{' '}
-              {serviceWorker.offlineReady
-                ? 'Fivefold is ready to play.'
-                : 'Keep this tab open to continue your current game.'}
-            </span>
-          </div>
-        )}
-        {serviceWorker.updateAvailable && (
-          <div className="notice">
-            <span className="notice-copy">
-              <RefreshCw aria-hidden="true" />
-              An update is ready. Your current game can stay open.
-            </span>
-            <button type="button" onClick={serviceWorker.applyUpdate}>
-              Update
-            </button>
-          </div>
-        )}
-      </div>
-
-      <main className="play-layout" id="game" tabIndex={-1}>
-        <section className="game-column" ref={gameRegionRef} tabIndex={-1} aria-label="Word puzzle game">
-          <div className="mode-bar">
-            <div className="mode-tabs" role="group" aria-label="Game mode">
-              <button
-                className="mode-tab"
-                type="button"
-                aria-pressed={mode === 'daily'}
-                onClick={() => changeMode('daily')}
-              >
-                <CalendarDays aria-hidden="true" />
-                Daily
-              </button>
-              <button
-                className="mode-tab"
-                type="button"
-                aria-pressed={mode === 'practice'}
-                onClick={() => changeMode('practice')}
-              >
-                <InfinityIcon aria-hidden="true" />
-                Practice
-              </button>
-              <button
-                className="mode-tab"
-                type="button"
-                aria-pressed={mode === 'challenge'}
-                onClick={() => changeMode('challenge')}
-              >
-                <Link2 aria-hidden="true" />
-                Challenge
-              </button>
-            </div>
-            <div className="mode-actions">
-              <span className={`hard-badge${currentGame.hardMode ? ' is-active' : ''}`}>
-                <Brain aria-hidden="true" />
-                {currentGame.hardMode ? 'Hard Mode' : 'Classic'}
-              </span>
-              {mode === 'practice' && (
-                <button
-                  className="icon-button mode-action"
-                  type="button"
-                  onClick={requestNewPractice}
-                  aria-label="New practice word"
-                  title="New practice word"
-                >
-                  <RefreshCw aria-hidden="true" />
-                </button>
-              )}
-              {mode === 'challenge' && (
-                <>
-                  <button
-                    className="icon-button mode-action"
-                    type="button"
-                    onClick={() => void copyChallengeLink()}
-                    aria-label="Copy challenge link"
-                    title="Copy challenge link"
-                  >
-                    <Link2 aria-hidden="true" />
-                  </button>
-                  <button
-                    className="icon-button mode-action"
-                    type="button"
-                    onClick={() => changeMode('challenge')}
-                    aria-label="Create another challenge"
-                    title="Create another challenge"
-                  >
-                    <RefreshCw aria-hidden="true" />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="game-heading">
-            <p className="eyebrow">
-              {mode === 'daily'
-                ? `Daily Challenge #${currentGame.puzzleNumber}`
-                : mode === 'practice'
-                  ? 'Unlimited practice'
-                  : 'Friend challenge'}
-            </p>
-            <h1>
-              {mode === 'daily'
-                ? reviewingPastDaily
-                  ? 'Daily challenge'
-                  : 'Today’s word'
-                : mode === 'practice'
-                  ? 'Practice puzzle'
-                  : 'Friend challenge'}
-            </h1>
-            <p className="subtitle">
-              {mode === 'daily'
-                ? `${formatShortDate(currentGame.date ?? dailyDate)}${reviewingPastDaily ? '' : ` · Next in ${clock.countdown}`}`
-                : mode === 'practice'
-                  ? 'Play as many words as you like'
-                  : `Seed: ${currentGame.seed}`}
-            </p>
-          </div>
-
-          <div className="board-wrap">
-            <Board
-              game={currentGame}
-              draft={draft}
-              revealingRow={revealingRow}
-              invalidNonce={invalidNonce}
-              revealedThrough={revealedThrough}
-            />
-          </div>
-          <Keyboard
-            keyboard={keyboard}
-            disabled={inputLocked}
-            onLetter={handleLetter}
-            onBackspace={handleBackspace}
-            onSubmit={handleSubmit}
-          />
-          <div className="game-status" aria-live="polite">
-            {dictionaryRequired && dictionaryError ? (
-              <button className="text-button" type="button" onClick={() => void loadDictionary()}>
-                Word list couldn’t load. Tap to retry.
-              </button>
-            ) : dictionaryRequired && !acceptedWords ? (
-              'Loading the word list…'
-            ) : currentGame.status === 'playing' ? (
-              `${attemptsRemaining} ${attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining${revealingRow !== null ? ' · Revealing…' : ''}`
-            ) : (
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => {
-                  resultShownFor.current = '';
-                  openModal('result');
-                }}
-              >
-                {currentGame.status === 'won' ? `Solved in ${currentGame.guesses.length}/6` : 'Puzzle complete'} · View
-                result
-              </button>
-            )}
-          </div>
-          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            {liveMessage}
-          </div>
-        </section>
-
-        <GameSideNote
-          mode={mode}
-          game={currentGame}
-          stats={state.stats}
-          countdown={clock.countdown}
-          offlineReady={serviceWorker.offlineReady}
-          onStartPractice={startPractice}
-          onNewPractice={requestNewPractice}
-          onCreateChallenge={() => changeMode('challenge')}
-          onCopyChallengeLink={() => void copyChallengeLink()}
-        />
-      </main>
-
-      <footer className="site-footer">
-        <span className="footer-note">Fivefold 1.0.0</span>
-        <span className="footer-links">
-          <button className="text-button" type="button" onClick={() => openModal('settings')}>
-            Credits
-          </button>
-        </span>
-      </footer>
-
       <Toast toast={toast} />
-
-      <Modal
-        open={modal !== null}
-        onClose={closeModal}
-        title={modal ? modalCopy[modal].title : 'Fivefold'}
-        subtitle={modal ? modalCopy[modal].subtitle : undefined}
-        wide={modal === 'stats'}
+      <AppDialog
+        modal={modal}
         closing={modalClosing}
-        footer={
-          modal === 'help' ? (
-            <>
-              <button className="button button-quiet" type="button" onClick={closeModal}>
-                Skip tutorial
-              </button>
-              <button className="button button-primary" type="button" onClick={closeModal} autoFocus>
-                Start playing
-              </button>
-            </>
-          ) : undefined
-        }
-      >
-        {modal === 'help' && <HelpContent />}
-        {modal === 'settings' && (
-          <SettingsContent
-            settings={state.settings}
-            onChange={handleSettings}
-            onExport={handleExport}
-            onImport={(file) => {
-              void handleImport(file);
-            }}
-            onReset={() => openModal('confirm-reset')}
-            storageWarning={storageWarning}
-          />
-        )}
-        {modal === 'stats' && (
-          <StatsContent
-            stats={state.stats}
-            achievements={state.achievements}
-            history={state.history}
-            dailyGames={state.dailyGames}
-            onReviewDaily={reviewDaily}
-          />
-        )}
-        {modal === 'result' && (
-          <ResultContent
-            game={currentGame}
-            stats={state.stats}
-            countdown={clock.countdown}
-            onShare={() => void shareResult()}
-            onNewPractice={doNewPractice}
-            onNewChallenge={() => changeMode('challenge')}
-          />
-        )}
-        {modal === 'challenge' && (
-          <ChallengeContent
-            key={challengeDraftKey}
-            initialSeed={challengeSeed}
-            hardMode={state.settings.hardMode}
-            onCreate={startChallenge}
-            onRandom={() => createRandomSeed()}
-          />
-        )}
-        {modal === 'confirm-practice' && (
-          <>
-            <p className="confirm-copy">
-              You’ve used {currentGame.guesses.length} of 6 guesses on this Practice word. Starting over will replace
-              this board, but your stats will stay.
-            </p>
-            <div className="dialog-footer confirm-actions">
-              <button className="button" type="button" onClick={closeModal}>
-                Keep playing
-              </button>
-              <button className="button button-primary" type="button" onClick={doNewPractice}>
-                Start over
-              </button>
-            </div>
-          </>
-        )}
-        {modal === 'confirm-reset' && (
-          <>
-            <p className="confirm-copy">
-              This clears all games, stats, achievements, and settings from this browser. Export a backup first if you
-              might want them later.
-            </p>
-            <div className="dialog-footer confirm-actions">
-              <button className="button" type="button" onClick={closeModal}>
-                Cancel
-              </button>
-              <button className="button button-danger" type="button" onClick={resetAll}>
-                Reset everything
-              </button>
-            </div>
-          </>
-        )}
-        {modal === 'confirm-import' && (
-          <>
-            <p className="confirm-copy">
-              This backup will replace your current progress and settings. Export your current data first if you want to
-              keep it.
-            </p>
-            <div className="dialog-footer confirm-actions">
-              <button className="button" type="button" onClick={closeModal}>
-                Cancel
-              </button>
-              <button className="button button-primary" type="button" onClick={confirmImport}>
-                Import backup
-              </button>
-            </div>
-          </>
-        )}
-      </Modal>
-    </div>
+        game={currentGame}
+        settings={state.settings}
+        stats={state.stats}
+        achievements={state.achievements}
+        history={state.history}
+        dailyGames={state.dailyGames}
+        countdown={clock.countdown}
+        challengeSeed={challengeSeed}
+        challengeDraftKey={challengeDraftKey}
+        storageWarning={storageWarning}
+        onClose={closeModal}
+        onSettingsChange={handleSettings}
+        onExport={handleExport}
+        onImport={(file) => void handleImport(file)}
+        onRequestReset={() => openModal('confirm-reset')}
+        onReset={resetAll}
+        onReviewDaily={reviewDaily}
+        onShare={() => void shareResult()}
+        onNewPractice={doNewPractice}
+        onNewChallenge={() => changeMode('challenge')}
+        onCreateChallenge={startChallenge}
+        onRandomSeed={() => createRandomSeed()}
+        onConfirmImport={confirmImport}
+      />
+    </>
   );
 }

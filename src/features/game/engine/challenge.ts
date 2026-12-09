@@ -39,29 +39,36 @@ export function encodeChallenge(settings: ChallengeSettings): string {
   return output;
 }
 
+function decodeBase64(value: string): string | null {
+  let binary = '';
+  for (let index = 0; index < value.length; index += 4) {
+    const a = base64Alphabet.indexOf(value[index]!);
+    const b = base64Alphabet.indexOf(value[index + 1] ?? 'A');
+    const c = base64Alphabet.indexOf(value[index + 2] ?? 'A');
+    const d = base64Alphabet.indexOf(value[index + 3] ?? 'A');
+    if (a < 0 || b < 0 || c < 0 || d < 0) return null;
+    binary += String.fromCharCode((a << 2) | (b >> 4));
+    if (index + 2 < value.length) binary += String.fromCharCode(((b & 15) << 4) | (c >> 2));
+    if (index + 3 < value.length) binary += String.fromCharCode(((c & 3) << 6) | d);
+  }
+  return binary;
+}
+
+function parseChallengeSettings(value: unknown): ChallengeSettings | null {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Record<string, unknown>;
+  if (data.version !== CHALLENGE_VERSION || typeof data.seed !== 'string' || typeof data.hardMode !== 'boolean') {
+    return null;
+  }
+  const seed = normalizeSeed(data.seed);
+  return seed ? { version: CHALLENGE_VERSION, seed, hardMode: data.hardMode } : null;
+}
+
 export function decodeChallenge(value: string): ChallengeSettings | null {
   if (value.length > 160 || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
   try {
-    let binary = '';
-    for (let index = 0; index < value.length; index += 4) {
-      const a = base64Alphabet.indexOf(value[index]!);
-      const b = base64Alphabet.indexOf(value[index + 1] ?? 'A');
-      const c = base64Alphabet.indexOf(value[index + 2] ?? 'A');
-      const d = base64Alphabet.indexOf(value[index + 3] ?? 'A');
-      if (a < 0 || b < 0 || c < 0 || d < 0) return null;
-      binary += String.fromCharCode((a << 2) | (b >> 4));
-      if (index + 2 < value.length) binary += String.fromCharCode(((b & 15) << 4) | (c >> 2));
-      if (index + 3 < value.length) binary += String.fromCharCode(((c & 3) << 6) | d);
-    }
-    const parsed: unknown = JSON.parse(binary);
-    if (!parsed || typeof parsed !== 'object') return null;
-    const data = parsed as Record<string, unknown>;
-    if (data.version !== CHALLENGE_VERSION || typeof data.seed !== 'string' || typeof data.hardMode !== 'boolean') {
-      return null;
-    }
-    const seed = normalizeSeed(data.seed);
-    if (!seed) return null;
-    return { version: CHALLENGE_VERSION, seed, hardMode: data.hardMode };
+    const binary = decodeBase64(value);
+    return binary === null ? null : parseChallengeSettings(JSON.parse(binary));
   } catch {
     return null;
   }

@@ -97,42 +97,70 @@ function sanitizeGuess(value: unknown, answer: string): Guess | null {
   return { word: value.word, evaluation: evaluateGuess(answer, value.word) };
 }
 
-export function sanitizeGame(value: unknown, expectedMode?: GameMode): Game | null {
-  if (!isRecord(value)) return null;
-  if (typeof value.id !== 'string' || value.id.length === 0 || value.id.length > 160) return null;
-  if (typeof value.mode !== 'string' || !MODES.has(value.mode as GameMode)) return null;
-  const mode = value.mode as GameMode;
-  if (expectedMode && mode !== expectedMode) return null;
-  if (typeof value.answer !== 'string' || !/^[A-Z]{5}$/.test(value.answer)) return null;
-  if (!Array.isArray(value.guesses) || value.guesses.length > MAX_GUESSES) return null;
+function sanitizeGuesses(value: unknown, answer: string): Guess[] | null {
+  if (!Array.isArray(value) || value.length > MAX_GUESSES) return null;
   const guesses: Guess[] = [];
-  for (const rawGuess of value.guesses) {
-    const guess = sanitizeGuess(rawGuess, value.answer);
+  for (const rawGuess of value) {
+    const guess = sanitizeGuess(rawGuess, answer);
     if (!guess) return null;
     guesses.push(guess);
-    if (guess.word === value.answer) break;
+    if (guess.word === answer) break;
   }
-  const status = getGameStatus(value.answer, guesses);
-  if (!isBoolean(value.hardMode) || !isTimestamp(value.createdAt)) return null;
-  if (value.date !== undefined && !isDateKey(value.date)) return null;
-  if (value.puzzleNumber !== undefined && !isNonNegativeInteger(value.puzzleNumber)) return null;
-  if (value.seed !== undefined && (typeof value.seed !== 'string' || !normalizeSeed(value.seed))) return null;
+  return guesses;
+}
 
+interface GameRecord extends Record<string, unknown> {
+  id: string;
+  mode: GameMode;
+  answer: string;
+  guesses: Guess[];
+  hardMode: boolean;
+  createdAt: string;
+}
+
+function readGameRecord(value: unknown, expectedMode?: GameMode): GameRecord | null {
+  if (!isRecord(value)) return null;
+  const { id, mode, answer, guesses, hardMode, createdAt } = value;
+  if (typeof id !== 'string' || id.length === 0 || id.length > 160) return null;
+  if (typeof mode !== 'string' || !MODES.has(mode as GameMode)) return null;
+  const gameMode = mode as GameMode;
+  if (expectedMode && gameMode !== expectedMode) return null;
+  if (typeof answer !== 'string' || !/^[A-Z]{5}$/.test(answer)) return null;
+  const cleanGuesses = sanitizeGuesses(guesses, answer);
+  if (!cleanGuesses || !isBoolean(hardMode) || !isTimestamp(createdAt)) return null;
+  return { ...value, id, mode: gameMode, answer, guesses: cleanGuesses, hardMode, createdAt };
+}
+
+function hasValidOptionalFields(value: GameRecord): boolean {
+  if (value.date !== undefined && !isDateKey(value.date)) return false;
+  if (value.puzzleNumber !== undefined && !isNonNegativeInteger(value.puzzleNumber)) return false;
+  if (value.seed !== undefined && (typeof value.seed !== 'string' || !normalizeSeed(value.seed))) return false;
+  return true;
+}
+
+function buildGame(value: GameRecord): Game {
+  const status = getGameStatus(value.answer, value.guesses);
   const game: Game = {
     id: value.id,
-    mode,
+    mode: value.mode,
     answer: value.answer,
-    guesses,
+    guesses: value.guesses,
     status,
     hardMode: value.hardMode,
     createdAt: value.createdAt,
   };
-  if (status !== 'playing')
+  if (status !== 'playing') {
     game.completedAt = isTimestamp(value.completedAt) ? value.completedAt : new Date().toISOString();
+  }
   if (typeof value.date === 'string') game.date = value.date;
   if (typeof value.puzzleNumber === 'number') game.puzzleNumber = value.puzzleNumber;
   if (typeof value.seed === 'string') game.seed = value.seed;
   return game;
+}
+
+export function sanitizeGame(value: unknown, expectedMode?: GameMode): Game | null {
+  const record = readGameRecord(value, expectedMode);
+  return record && hasValidOptionalFields(record) ? buildGame(record) : null;
 }
 
 function sanitizeModeStats(value: unknown): ModeStats {

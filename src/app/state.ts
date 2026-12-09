@@ -40,6 +40,42 @@ function historyEntry(game: Game): HistoryEntry {
   return entry;
 }
 
+function findCurrentGame(state: PersistedData, game: Game): Game | null | undefined {
+  if (game.mode === 'daily') return game.date ? state.dailyGames[game.date] : undefined;
+  if (game.mode === 'practice') return state.practiceGame;
+  return state.challengeGame;
+}
+
+function storeGame(state: PersistedData, game: Game): PersistedData {
+  if (game.mode === 'daily') {
+    return game.date ? { ...state, dailyGames: { ...state.dailyGames, [game.date]: game } } : state;
+  }
+  if (game.mode === 'practice') return { ...state, practiceGame: game };
+  return { ...state, challengeGame: game };
+}
+
+function shouldRecordResult(previous: Game, game: Game): boolean {
+  return previous.status === 'playing' && game.status !== 'playing' && game.mode !== 'challenge';
+}
+
+function recordCompletedGame(state: PersistedData, next: PersistedData, game: Game): PersistedData {
+  const stats = recordGameResult(state.stats, game, game.mode === 'daily' ? game.date! : getUtcDateKey());
+  const entry = historyEntry(game);
+  return {
+    ...next,
+    stats,
+    achievements: unlockAchievements(state.achievements, stats, new Date(game.completedAt ?? Date.now())),
+    history: [entry, ...state.history.filter((item) => item.id !== entry.id)].slice(0, 250),
+  };
+}
+
+function commitGuess(state: PersistedData, game: Game): PersistedData {
+  const previous = findCurrentGame(state, game);
+  if (!previous || previous.id !== game.id) return state;
+  const next = storeGame(state, game);
+  return shouldRecordResult(previous, game) ? recordCompletedGame(state, next, game) : next;
+}
+
 export function appReducer(state: PersistedData, action: AppAction): PersistedData {
   switch (action.type) {
     case 'ENSURE_DAILY':
@@ -53,38 +89,10 @@ export function appReducer(state: PersistedData, action: AppAction): PersistedDa
     case 'MARK_TUTORIAL_SEEN':
       return state.tutorialSeen ? state : { ...state, tutorialSeen: true };
     case 'IMPORT_DATA':
-      return action.data;
     case 'RESET':
       return action.data;
-    case 'COMMIT_GUESS': {
-      const game = action.game;
-      let previous: Game | null | undefined;
-      if (game.mode === 'daily' && game.date) previous = state.dailyGames[game.date];
-      if (game.mode === 'practice') previous = state.practiceGame;
-      if (game.mode === 'challenge') previous = state.challengeGame;
-      if (!previous || previous.id !== game.id) return state;
-
-      let next: PersistedData;
-      if (game.mode === 'daily' && game.date) {
-        next = { ...state, dailyGames: { ...state.dailyGames, [game.date]: game } };
-      } else if (game.mode === 'practice') {
-        next = { ...state, practiceGame: game };
-      } else {
-        next = { ...state, challengeGame: game };
-      }
-
-      if (previous.status === 'playing' && game.status !== 'playing' && game.mode !== 'challenge') {
-        const stats = recordGameResult(state.stats, game, game.mode === 'daily' ? game.date! : getUtcDateKey());
-        const entry = historyEntry(game);
-        next = {
-          ...next,
-          stats,
-          achievements: unlockAchievements(state.achievements, stats, new Date(game.completedAt ?? Date.now())),
-          history: [entry, ...state.history.filter((item) => item.id !== entry.id)].slice(0, 250),
-        };
-      }
-      return next;
-    }
+    case 'COMMIT_GUESS':
+      return commitGuess(state, action.game);
   }
 }
 
